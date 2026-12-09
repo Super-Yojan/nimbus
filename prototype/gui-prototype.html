@@ -94,6 +94,7 @@
 
   <script>
     const VARIANTS = [
+      { key: 'D', name: 'Seamless Editorial Notebook (Your Mockup)' },
       { key: 'A', name: 'Split Workbench (Zed / GPUI)' },
       { key: 'B', name: 'Zen Focus Writer (Keyboard-Only)' },
       { key: 'C', name: '3-Column Site Studio' },
@@ -108,7 +109,9 @@
     ];
 
     const state = {
-      variant: 'A',
+      variant: 'D',
+      sidebarOpen: true,
+      rawMode: false,
       site: {
         title: 'Yojan Gautam',
         author: 'Yojan Gautam',
@@ -122,12 +125,15 @@
       notes: [
         {
           id: 'attention-in-mlx',
+          filename: 'Attention in MLX.md',
           title: 'Attention in MLX',
-          date: '2026-12-08',
+          date: 'Dec 08, 2026',
           summary: 'Fused attention on Apple Silicon.',
-          body: `Unified memory changes how we think about attention kernels on Apple Silicon. Instead of copying tensors across a PCIe bus, MLX evaluates operations lazily within a single shared address space.
+          body: `Unified memory changes how we think about attention kernels on Apple Silicon. Instead of copying query, key, and value tensors across a PCIe bus, MLX evaluates operations lazily within a single shared address space. This eliminates host-to-device bottlenecks and keeps small-batch inference fast on edge hardware.
 
-Standard scaled dot-product attention quickly saturates ==memory bandwidth==[[right] [Memory bandwidth is the rate at which data can move to and from memory.]] before compute units reach peak utilization.
+![Fig 1. Image showing attention layers](./attention-mlx.png)
+
+Standard scaled dot-product attention scales quadratically with sequence length, quickly saturating ==memory bandwidth==[[right] [Memory bandwidth is the rate at which data can move to and from memory.]] before compute units reach peak utilization. In MLX, fusing the softmax normalization with the matrix multiplication keeps intermediate attention scores inside fast on-chip SRAM rather than writing them back to main memory. By aligning threadgroup tiles with Apple Silicon's GPU architecture and leveraging lazy graph evaluation, we can dispatch custom Metal kernels directly from Python or Swift without sacrificing readability or zero-copy array semantics.
 
 1. Compute the ==scale==[[left] [The scale depends on the query's head dimension.]]
 2. Call the fused kernel
@@ -138,30 +144,44 @@ import mlx.core as mx
 
 def attention(q, k, v):
   scale = q.shape[-1] ** -0.5
-  return mx.fast.scaled_dot_product_attention(q, k, v, scale=scale)
-\`\`\``,
+  sdpa = mx.fast.scaled_dot_product_attention
+  return sdpa(q, k, v, scale=scale)
+\`\`\`
+
+> [note] Benchmark with representative sequence lengths, and evaluate the result before stopping the timer.`,
         },
         {
-          id: 'zero-copy-buffers',
-          title: 'Zero-Copy Buffers',
-          date: '2026-11-29',
-          summary: 'Keeping memory overhead flat with slices.',
-          body: `Borrowing slices directly from the input buffer avoids intermediate heap allocations and keeps static site builds under a millisecond.
+          id: 'event-driven-robotics',
+          filename: 'Event Driven Robotics.md',
+          title: 'Event Driven Robotics',
+          date: 'Nov 29, 2026',
+          summary: 'Reactive control loops without polling overhead.',
+          body: `Most embedded robotics stacks waste cycles polling sensor registers on fixed timers. Moving to an ==event-driven bus==[[right] [Interrupt-driven messages wake only the tasks whose inputs actually changed.]] cuts jitter and keeps latency predictable under load.
 
-## Core Rule
+1. Timestamp every IMU packet in hardware
+2. Dispatch state updates over lock-free ring buffers
+3. Run the estimator only when fresh observations arrive
 
-Never allocate a new String when a \`&str\` slice into the source file already exists.`,
+\`\`\`rust
+pub enum SensorEvent {
+    Imu { ts_us: u64, accel: [f32; 3], gyro: [f32; 3] },
+    Encoder { ts_us: u64, ticks: i32 },
+}
+\`\`\`
+
+> [note] Measure worst-case tail latency, not just average loop frequency.`,
         },
         {
-          id: 'kv-cache-notes',
-          title: 'KV Cache Notes',
-          date: '2026-11-18',
-          summary: 'Trading memory for faster decoding.',
-          body: `Autoregressive decoding recomputes attention over all prior tokens unless keys and values are cached across steps.
+          id: 'using-iphone-as-sensors',
+          filename: 'Using iPhone as Sensors.md',
+          title: 'Using iPhone as Sensors',
+          date: 'Nov 18, 2026',
+          summary: 'Streaming LiDAR, IMU, and camera frames over local Wi-Fi.',
+          body: `An old iPhone is one of the best calibrated sensor pods you can mount on a rover: 100 Hz IMU, synchronized RGB frames, and short-range ==LiDAR depth==[[left] [ARKit exposes metric depth maps aligned directly to the camera intrinsics.]] out of the box.
 
-1. Pre-allocate cache pages per layer
-2. Append new K/V projections in place
-3. Quantize older pages to 4-bit when context grows`,
+1. Stream UDP packets over a dedicated local hotspot
+2. Sync clocks with a single NTP offset
+3. Feed poses straight into your local visualization rig`,
         },
       ],
     };
@@ -169,8 +189,8 @@ Never allocate a new String when a \`&str\` slice into the source file already e
     // Read initial ?variant= from URL
     function initVariantFromUrl() {
       const params = new URLSearchParams(window.location.search);
-      const v = (params.get('variant') || 'A').toUpperCase();
-      state.variant = VARIANTS.some((x) => x.key === v) ? v : 'A';
+      const v = (params.get('variant') || 'D').toUpperCase();
+      state.variant = VARIANTS.some((x) => x.key === v) ? v : 'D';
     }
 
     function setVariant(key) {
@@ -217,8 +237,9 @@ Never allocate a new String when a \`&str\` slice into the source file already e
       const id = `untitled-note-${n}`;
       state.notes.unshift({
         id,
+        filename: `Untitled Note ${n}.md`,
         title: `Untitled Note ${n}`,
-        date: '2026-12-08',
+        date: 'Dec 09, 2026',
         summary: 'Draft note created in Nimbus GUI.',
         body: `Start writing in Markdown...\n\nHighlight any term with ==sidenotes==[[right] [Notes appear in the margin on desktop.]].`,
       });
@@ -342,6 +363,244 @@ Never allocate a new String when a \`&str\` slice into the source file already e
               <span class="kbd">⌘K</span>
             </button>
             ${extraRight}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VARIANT D: Seamless Editorial Notebook (User's Mockup)
+    // =========================================================================
+    function mdFileIcon(active) {
+      const cls = active ? 'text-neutral-900' : 'text-neutral-400';
+      return `<svg class="h-3.5 w-4 shrink-0 ${cls}" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="0.8" y="0.8" width="18.4" height="12.4" rx="2"/>
+        <path d="M4 10V4l2.8 3.2L9.6 4v6"/>
+        <path d="M14.8 4v6m0 0-2-2m2 2 2-2"/>
+      </svg>`;
+    }
+
+    function renderEditorialNotebookBlocks(note, tpl) {
+      const isDark = tpl === 'developer';
+      const muted = isDark ? 'text-zinc-400' : 'text-neutral-500';
+      const bodyText = isDark ? 'text-zinc-200' : 'text-neutral-900';
+      const codeCard = isDark
+        ? 'border-zinc-700 bg-[#111318]'
+        : 'border-neutral-300 bg-white';
+      const codeHdr = isDark
+        ? 'border-zinc-800 bg-[#181b22] text-zinc-400'
+        : 'border-neutral-200 bg-neutral-100/70 text-neutral-600';
+
+      const lines = note.body.split('\n');
+      let out = '';
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i].trim();
+        if (!line) { i++; continue; }
+
+        // Image figure: ![caption](src)
+        const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+        if (imgMatch) {
+          const [, caption, src] = imgMatch;
+          out += `
+            <figure class="grid grid-cols-1 lg:grid-cols-[150px_minmax(0,540px)_150px] gap-x-6 items-end my-7">
+              <figcaption contenteditable="true" class="order-2 lg:order-1 mt-2 lg:mt-0 text-[10.5px] italic leading-relaxed ${muted} lg:text-right outline-none">
+                ${escapeHtml(caption)}
+              </figcaption>
+              <div class="order-1 lg:order-2">
+                <img src="${escapeHtml(src)}" alt="${escapeHtml(caption)}" class="w-full h-auto" />
+              </div>
+              <div class="hidden lg:block lg:order-3"></div>
+            </figure>`;
+          i++;
+          continue;
+        }
+
+        // Code block
+        if (line.startsWith('```')) {
+          const lang = line.slice(3).trim() || 'Code';
+          const label = lang.charAt(0).toUpperCase() + lang.slice(1);
+          i++;
+          const codeLines = [];
+          while (i < lines.length && !lines[i].trim().startsWith('```')) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          i++;
+          out += `
+            <div class="grid grid-cols-1 lg:grid-cols-[150px_minmax(0,540px)_150px] gap-x-6 my-7">
+              <div class="hidden lg:block"></div>
+              <div class="overflow-hidden rounded-lg border ${codeCard}">
+                <div class="flex items-center justify-between border-b px-3 py-1.5 text-[10.5px] ${codeHdr}">
+                  <span>${escapeHtml(label)}</span>
+                  <button type="button" onclick="showToast('Copied code')" class="opacity-70 hover:opacity-100 cursor-pointer" aria-label="Copy">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  </button>
+                </div>
+                <pre contenteditable="true" class="overflow-x-auto p-4 text-[11.5px] leading-[1.7] outline-none ${bodyText}"><code>${escapeHtml(codeLines.join('\n'))}</code></pre>
+              </div>
+              <div class="hidden lg:block"></div>
+            </div>`;
+          continue;
+        }
+
+        // Muted closing note: > [note] ...
+        if (line.startsWith('>')) {
+          const text = line.replace(/^>\s*(\[note\]\s*)?/, '');
+          out += `
+            <div class="grid grid-cols-1 lg:grid-cols-[150px_minmax(0,540px)_150px] gap-x-6 my-5">
+              <div class="hidden lg:block"></div>
+              <p contenteditable="true" class="text-[12px] leading-relaxed ${muted} outline-none">${escapeHtml(text)}</p>
+              <div class="hidden lg:block"></div>
+            </div>`;
+          i++;
+          continue;
+        }
+
+        // Ordered list
+        if (/^\d+\.\s/.test(line)) {
+          const items = [];
+          const leftNotes = [];
+          const rightNotes = [];
+          while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
+            const raw = lines[i].trim().replace(/^\d+\.\s/, '');
+            items.push(formatInlineDirectional(raw, leftNotes, rightNotes));
+            i++;
+          }
+          out += `
+            <div class="grid grid-cols-1 lg:grid-cols-[150px_minmax(0,540px)_150px] gap-x-6 items-center my-7">
+              <aside class="hidden lg:block text-right text-[10.5px] leading-relaxed ${muted}">
+                ${leftNotes.map((n) => `<p contenteditable="true" class="outline-none">${escapeHtml(n)}</p>`).join('')}
+              </aside>
+              <ol contenteditable="true" class="mx-auto w-fit list-decimal list-inside space-y-1 text-[13px] leading-relaxed ${bodyText} outline-none">
+                ${items.map((it) => `<li>${it}</li>`).join('')}
+              </ol>
+              <aside class="hidden lg:block text-left text-[10.5px] leading-relaxed ${muted}">
+                ${rightNotes.map((n) => `<p contenteditable="true" class="outline-none">${escapeHtml(n)}</p>`).join('')}
+              </aside>
+            </div>`;
+          continue;
+        }
+
+        // Paragraph
+        const para = [];
+        while (
+          i < lines.length &&
+          lines[i].trim() &&
+          !lines[i].trim().startsWith('```') &&
+          !lines[i].trim().startsWith('>') &&
+          !/^!\[/.test(lines[i].trim()) &&
+          !/^\d+\.\s/.test(lines[i].trim())
+        ) {
+          para.push(lines[i].trim());
+          i++;
+        }
+        const leftNotes = [];
+        const rightNotes = [];
+        const rendered = formatInlineDirectional(para.join(' '), leftNotes, rightNotes);
+        const hasSide = leftNotes.length || rightNotes.length;
+        out += `
+          <div class="grid grid-cols-1 lg:grid-cols-[150px_minmax(0,540px)_150px] gap-x-6 items-center my-6">
+            <aside class="hidden lg:block text-right text-[10.5px] leading-relaxed ${muted}">
+              ${leftNotes.map((n) => `<p contenteditable="true" class="outline-none">${escapeHtml(n)}</p>`).join('')}
+            </aside>
+            <p contenteditable="true" class="text-[13px] leading-[1.7] ${bodyText} ${hasSide ? 'indent-4' : ''} outline-none">
+              ${rendered}
+            </p>
+            <aside class="hidden lg:block text-left text-[10.5px] leading-relaxed ${muted}">
+              ${rightNotes.map((n) => `<p contenteditable="true" class="outline-none">${escapeHtml(n)}</p>`).join('')}
+            </aside>
+          </div>`;
+      }
+
+      return out;
+    }
+
+    function formatInlineDirectional(text, leftNotes, rightNotes) {
+      let safe = escapeHtml(text);
+      safe = safe.replace(/==([^=]+)==\[\[(left|right)\]\s*\[([^\]]+)\]\]/gi, (_, term, side, note) => {
+        if (side.toLowerCase() === 'left') leftNotes.push(note);
+        else rightNotes.push(note);
+        return `<span class="text-[#d9483b] underline decoration-[#ef9a9a] underline-offset-4">${term}</span>`;
+      });
+      safe = safe.replace(/==([^=]+)==/g, '<span class="text-[#d9483b] underline decoration-[#ef9a9a] underline-offset-4">$1</span>');
+      return safe;
+    }
+
+    function renderVariantD() {
+      const note = activeNote();
+      const tpl = state.site.template;
+      const isDark = tpl === 'developer';
+      const surface = tpl === 'editorial' ? 'bg-white text-neutral-900' : `tpl-${tpl}`;
+      const muted = isDark ? 'text-zinc-500' : 'text-neutral-400';
+
+      return `
+        <div class="flex h-full w-full flex-col ${surface} transition-colors">
+          <!-- Minimal Seamless Top Bar -->
+          <div class="relative flex h-12 shrink-0 items-center px-3.5">
+            <!-- macOS traffic lights -->
+            <div class="flex items-center gap-1.5">
+              <span class="h-3 w-3 rounded-full bg-[#ff5f57]"></span>
+              <span class="h-3 w-3 rounded-full bg-[#febc2e]"></span>
+              <span class="h-3 w-3 rounded-full bg-[#28c840]"></span>
+            </div>
+
+            <!-- Sidebar header area -->
+            <div class="flex items-center justify-between transition-all ${state.sidebarOpen ? 'w-60 pl-10 pr-2' : 'w-12 pl-3'}">
+              ${state.sidebarOpen ? `<span class="text-xs font-bold tracking-tight">Nimbus</span>` : ''}
+              <button type="button" onclick="toggleSidebar()" title="Toggle sidebar (⌘B)" class="rounded p-1 ${muted} hover:text-neutral-900 cursor-pointer" aria-label="Toggle sidebar">
+                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3">
+                  <rect x="2" y="2.5" width="14" height="13" rx="2"/>
+                  <line x1="6.8" y1="2.5" x2="6.8" y2="15.5"/>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Centered active document title -->
+            <div class="flex-1 text-center pr-16">
+              <span class="text-xs font-bold tracking-tight">${escapeHtml(note.title)}</span>
+            </div>
+
+            <!-- Whisper-quiet keyboard affordance -->
+            <button type="button" onclick="openPalette()" title="Command Palette (⌘K)" class="absolute right-4 text-[10.5px] ${muted} hover:text-neutral-900 cursor-pointer">
+              ⌘K
+            </button>
+          </div>
+
+          <!-- Main Seamless Workspace -->
+          <div class="flex min-h-0 flex-1">
+            <!-- Collapsible Borderless File Sidebar -->
+            ${state.sidebarOpen ? `
+              <aside class="w-64 shrink-0 overflow-y-auto px-4 pt-6">
+                <ul class="space-y-3">
+                  ${state.notes.map((n) => {
+                    const active = n.id === note.id;
+                    return `
+                      <li>
+                        <button type="button" onclick="selectNote('${n.id}')" class="flex w-full items-center gap-2.5 text-left text-[12px] transition-colors cursor-pointer ${active ? 'font-bold text-neutral-950' : 'text-neutral-400 hover:text-neutral-700'}">
+                          ${mdFileIcon(active)}
+                          <span class="truncate">${escapeHtml(n.filename || n.title + '.md')}</span>
+                        </button>
+                      </li>
+                    `;
+                  }).join('')}
+                </ul>
+              </aside>
+            ` : ''}
+
+            <!-- Live Editorial Document Canvas -->
+            <main class="flex-1 overflow-y-auto px-6 pb-20 pt-2">
+              <div class="mx-auto max-w-[890px]">
+                <div class="mb-6 text-center text-[11px] ${muted}">${escapeHtml(note.date)}</div>
+                ${state.rawMode
+                  ? `<div class="mx-auto max-w-[540px]">
+                      <textarea id="note-body-input" oninput="updateBody(this.value)" class="h-[72vh] w-full bg-transparent text-[13px] leading-[1.75] outline-none">${escapeHtml(note.body)}</textarea>
+                    </div>`
+                  : renderEditorialNotebookBlocks(note, tpl)
+                }
+              </div>
+            </main>
           </div>
         </div>
       `;
@@ -574,6 +833,8 @@ Never allocate a new String when a \`&str\` slice into the source file already e
     // Actions
     function selectNote(id) { state.activeNoteId = id; render(); }
     function selectTemplate(id) { state.site.template = id; showToast(`Switched template → ${id}`); render(); }
+    function toggleSidebar() { state.sidebarOpen = !state.sidebarOpen; render(); }
+    function toggleRawMode() { state.rawMode = !state.rawMode; showToast(state.rawMode ? 'Raw Markdown mode' : 'Live Editorial mode'); render(); }
     function toggleZenPreview() { state.zenPreview = !state.zenPreview; render(); }
     function setStudioTab(tab) { state.studioTab = tab; render(); }
     function updateSiteField(k, v) { state.site[k] = v; }
@@ -597,11 +858,12 @@ Never allocate a new String when a \`&str\` slice into the source file already e
     // Command Palette
     function getCommands() {
       return [
-        { label: 'New Note', hint: '⌘N', run: createNewNote },
+        { label: 'New Note (.md)', hint: '⌘N', run: createNewNote },
+        { label: 'Toggle Sidebar', hint: '⌘B', run: toggleSidebar },
+        { label: 'Toggle Raw Markdown / Live Editorial', hint: '⌘E', run: toggleRawMode },
         { label: 'Build & Publish Site', hint: '⌘⇧P', run: () => triggerBuild(true) },
-        { label: 'Toggle Preview (Zen Mode)', hint: '⌘\\', run: () => { state.zenPreview = !state.zenPreview; state.studioTab = state.studioTab === 'edit' ? 'preview' : 'edit'; render(); } },
         ...TEMPLATES.map((t) => ({ label: `Template: ${t.label}`, hint: t.desc, run: () => selectTemplate(t.id) })),
-        ...state.notes.map((n) => ({ label: `Open Note: ${n.title}`, hint: n.date, run: () => selectNote(n.id) })),
+        ...state.notes.map((n) => ({ label: `Open: ${n.filename || n.title}`, hint: n.date, run: () => selectNote(n.id) })),
         ...VARIANTS.map((v) => ({ label: `Switch Prototype Variant ${v.key}`, hint: v.name, run: () => setVariant(v.key) })),
       ];
     }
@@ -644,7 +906,8 @@ Never allocate a new String when a \`&str\` slice into the source file already e
 
     function render() {
       const app = document.getElementById('app');
-      if (state.variant === 'A') app.innerHTML = renderVariantA();
+      if (state.variant === 'D') app.innerHTML = renderVariantD();
+      else if (state.variant === 'A') app.innerHTML = renderVariantA();
       else if (state.variant === 'B') app.innerHTML = renderVariantB();
       else app.innerHTML = renderVariantC();
 
@@ -676,6 +939,16 @@ Never allocate a new String when a \`&str\` slice into the source file already e
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         triggerBuild(true);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        toggleRawMode();
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
