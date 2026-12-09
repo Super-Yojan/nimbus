@@ -1,0 +1,5 @@
+[package]
+name = "nimbus"
+version = "0.1.0"
+edition = "2024"
+description = "Simple static site generator with reusable templates and live reload"

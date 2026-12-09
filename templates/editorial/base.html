@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }}</title>
+  <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    @font-face {
+      font-family: "OpenMono";
+      src: url("{{ root_prefix }}fonts/OpenMono-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-stretch: 100%;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "OpenMono";
+      src: url("{{ root_prefix }}fonts/OpenMono-Italic.woff2") format("woff2");
+      font-weight: 400;
+      font-stretch: 100%;
+      font-style: italic;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "OpenMono";
+      src: url("{{ root_prefix }}fonts/OpenMono-Medium.woff2") format("woff2");
+      font-weight: 500;
+      font-stretch: 100%;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "OpenMono";
+      src: url("{{ root_prefix }}fonts/OpenMono-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-stretch: 100%;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "OpenMono";
+      src: url("{{ root_prefix }}fonts/OpenMono-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-stretch: 100%;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --base-text: 13.5px;
+    }
+
+    .heading-1 { font-size: var(--base-text); line-height: 1.4; font-weight: 700; }
+    .heading-2 { font-size: var(--base-text); line-height: 1.4; font-weight: 500; }
+    .heading-3 { font-size: var(--base-text); line-height: 1.4; font-weight: 400; color: #525252; }
+    .heading-4 { font-size: var(--base-text); line-height: 1.4; font-weight: 400; color: #737373; }
+
+    /* Minimalist editorial syntax highlighting */
+    .tok-kw   { color: #9f3a47; font-weight: 500; }
+    .tok-fn   { color: #2b5b84; }
+    .tok-type { color: #3d6b66; }
+    .tok-str  { color: #3f7a5a; }
+    .tok-num  { color: #8c5a2b; }
+    .tok-com  { color: #8a8f98; font-style: italic; }
+    .tok-op   { color: #64748b; }
+  </style>
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: "OpenMono", monospace;
+      --font-mono: "OpenMono", monospace;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-white text-neutral-900 antialiased selection:bg-neutral-200">
+{{ content }}
+</body>
+
+</html>

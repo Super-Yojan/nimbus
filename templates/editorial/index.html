@@ -1,0 +1,23 @@
+  <main class="mx-auto max-w-[1440px] px-6 py-10 lg:px-8 lg:py-12">
+
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-12">
+      <header class="lg:col-start-3 lg:col-span-3">
+        <a href="{{ root_prefix }}index.html" class="text-sm text-neutral-900 hover:underline underline-offset-4">
+          {{ author }}
+        </a>
+      </header>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-12">
+      <h1 class="lg:col-start-3 lg:col-span-3 text-center text-sm font-normal underline underline-offset-4 text-neutral-900">
+        Posts
+      </h1>
+    </div>
+
+    <section class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8" aria-label="Posts">
+      <ul class="lg:col-start-3 lg:col-span-3 space-y-6">
+{{ post_items }}
+      </ul>
+    </section>
+
+  </main>

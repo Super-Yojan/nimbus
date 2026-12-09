@@ -1,0 +1,16 @@
+        <li>
+          <div class="flex items-baseline justify-between gap-4">
+            <div class="flex items-baseline gap-2 text-sm text-neutral-900">
+              <span aria-hidden="true">•</span>
+              <a href="{{ url }}" class="underline underline-offset-4 hover:text-neutral-600 transition-colors">
+                {{ title }}
+              </a>
+            </div>
+            <time datetime="{{ iso_date }}" class="shrink-0 text-xs text-neutral-500">
+              {{ display_date }}
+            </time>
+          </div>
+          <p class="mt-1.5 pl-4 text-xs text-neutral-500">
+            {{ summary }}
+          </p>
+        </li>

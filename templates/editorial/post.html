@@ -1,0 +1,181 @@
+  <article class="relative mx-auto max-w-[1440px] px-6 py-10 lg:px-8 lg:py-12">
+    <svg id="sidenote-lines" class="pointer-events-none hidden lg:block absolute inset-0 w-full h-full overflow-visible" aria-hidden="true"></svg>
+
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-10">
+      <header class="lg:col-start-3 lg:col-span-3">
+        <a href="{{ root_prefix }}index.html" class="text-sm text-neutral-800 hover:underline underline-offset-4">
+          {{ author }}
+        </a>
+      </header>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-10">
+      <div class="lg:col-start-3 lg:col-span-3 flex items-baseline justify-between gap-4">
+        <h1 class="heading-1 tracking-tight text-neutral-950">
+          {{ title }}
+        </h1>
+        <time datetime="{{ iso_date }}" class="shrink-0 text-xs text-neutral-500">
+          {{ display_date }}
+        </time>
+      </div>
+    </div>
+
+{{ body }}
+
+    <nav class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 pt-2">
+      <div class="lg:col-start-3 lg:col-span-3 flex items-center justify-between text-xs text-neutral-700">
+        <a href="{{ root_prefix }}index.html" class="underline underline-offset-4 hover:text-neutral-950">
+          ← All posts
+        </a>
+        {{ next_link }}
+      </div>
+    </nav>
+
+  </article>
+
+  <script>
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    function showCopyTip(button) {
+      const tip = button.querySelector('[data-copy-tip]');
+      if (!tip) return;
+      clearTimeout(button._copyTimer);
+      tip.classList.remove('opacity-0');
+      tip.classList.add('opacity-100');
+      button.classList.add('text-neutral-950');
+      button._copyTimer = setTimeout(() => {
+        tip.classList.remove('opacity-100');
+        tip.classList.add('opacity-0');
+        button.classList.remove('text-neutral-950');
+      }, 1400);
+    }
+
+    function copyCode(button) {
+      const pre = button.closest('div').nextElementSibling;
+      const code = (pre.querySelector('code') || pre).textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(
+          () => showCopyTip(button),
+          () => {
+            fallbackCopy(code);
+            showCopyTip(button);
+          }
+        );
+      } else {
+        fallbackCopy(code);
+        showCopyTip(button);
+      }
+    }
+
+    function toggleNote(el) {
+      if (window.innerWidth >= 1024) return;
+      const note = el.nextElementSibling;
+      if (note && note.hasAttribute('data-mobile-note')) {
+        note.classList.toggle('hidden');
+      }
+    }
+
+    function layoutSidenotes() {
+      const svg = document.getElementById('sidenote-lines');
+      const article = svg && svg.parentElement;
+      if (!svg || !article) return;
+
+      svg.innerHTML = '';
+      if (window.innerWidth < 1024) return;
+
+      const articleRect = article.getBoundingClientRect();
+      const ns = 'http://www.w3.org/2000/svg';
+
+      // Track lowest bottom per <aside> to prevent overlapping notes
+      const lastBottom = new WeakMap();
+
+      document.querySelectorAll('[data-note-id]').forEach((anchor) => {
+        const id = anchor.getAttribute('data-note-id');
+        const side = anchor.getAttribute('data-note-side');
+        const note = document.querySelector(`[data-note-for="${id}"]`);
+        if (!note) return;
+
+        const aside = note.parentElement;
+        const host = anchor.closest('[data-note-host]');
+        if (!aside || !host) return;
+
+        const rects = anchor.getClientRects();
+        const anchorRect = rects.length ? rects[0] : anchor.getBoundingClientRect();
+        const asideRect = aside.getBoundingClientRect();
+        const hostRect = host.getBoundingClientRect();
+
+        // Align the first line of the note with the highlighted word's line
+        let desiredTop = anchorRect.top - asideRect.top + 1;
+        const minTop = lastBottom.get(aside) ?? 0;
+        if (desiredTop < minTop) desiredTop = minTop;
+
+        note.style.position = 'absolute';
+        note.style.left = '0';
+        note.style.right = '0';
+        note.style.top = `${desiredTop}px`;
+
+        const noteRect = note.getBoundingClientRect();
+        lastBottom.set(aside, desiredTop + noteRect.height + 12);
+
+        // Ensure aside has enough height if the note extends below the host block
+        const neededHeight = desiredTop + noteRect.height;
+        if (neededHeight > aside.offsetHeight) {
+          aside.style.minHeight = `${neededHeight}px`;
+        }
+
+        const y1 = anchorRect.top - articleRect.top + anchorRect.height * 0.55;
+        const y2 = noteRect.top - articleRect.top + 8;
+
+        let x1, x2;
+        if (side === 'right') {
+          x1 = hostRect.right - articleRect.left + 10;
+          x2 = noteRect.left - articleRect.left - 10;
+        } else {
+          x1 = hostRect.left - articleRect.left - 10;
+          x2 = noteRect.right - articleRect.left + 10;
+        }
+
+        if (Math.abs(x2 - x1) < 8) return;
+
+        const path = document.createElementNS(ns, 'path');
+        const d =
+          Math.abs(y2 - y1) < 2
+            ? `M ${x1} ${y1} L ${x2} ${y1}`
+            : `M ${x1} ${y1} L ${(x1 + x2) / 2} ${y1} L ${(x1 + x2) / 2} ${y2} L ${x2} ${y2}`;
+
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', '#d8a3a8');
+        path.setAttribute('stroke-width', '1');
+        svg.appendChild(path);
+
+        const dot = document.createElementNS(ns, 'circle');
+        dot.setAttribute('cx', `${x2}`);
+        dot.setAttribute('cy', `${Math.abs(y2 - y1) < 2 ? y1 : y2}`);
+        dot.setAttribute('r', '2');
+        dot.setAttribute('fill', '#d8a3a8');
+        svg.appendChild(dot);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', layoutSidenotes);
+    window.addEventListener('load', layoutSidenotes);
+    window.addEventListener('resize', layoutSidenotes);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(layoutSidenotes);
+    }
+  </script>
