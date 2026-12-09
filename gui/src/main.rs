@@ -414,18 +414,27 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
         .on_press(|s: &mut State| s.open_palette())
         .child(text("⌘K").font(TextStyle::new(11.0, 400.0).mono()).color(p.faint));
 
+    let title_area = el()
+        .key("hdr-title-area")
+        .grow(1.0)
+        .h_full()
+        .center()
+        .child(text(note.title.clone()).font(TextStyle::new(12.5, 700.0).mono()).color(p.ink))
+        .child(
+            row()
+                .pin(None, Some(0.0), Some(16.0), Some(0.0))
+                .center_y()
+                .child(cmd_hint),
+        );
+
     let top_bar = row()
         .key("top-bar")
         .w_full()
         .h(46.0)
-        .pr(16.0)
         .center_y()
         .window_drag()
         .child(left_hdr)
-        .child(spacer())
-        .child(text(note.title.clone()).font(TextStyle::new(12.5, 700.0).mono()).color(p.ink))
-        .child(spacer())
-        .child(row().w(90.0).justify_end().center_y().child(cmd_hint));
+        .child(title_area);
 
     // Collapsible borderless left file sidebar
     let mut sidebar = col().key("sidebar").w(240.0).h_full().pl(20.0).pr(12.0).pt(24.0).gap(12.0);
