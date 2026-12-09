@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus — Static Site Generator &amp; Template Gallery</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    code, pre, .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .preview-frame {
+      width: 200%;
+      height: 200%;
+      transform: scale(0.5);
+      transform-origin: top left;
+      pointer-events: none;
+      border: 0;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-neutral-50 text-neutral-900 antialiased">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+      <a href="./index.html" class="flex items-center gap-2.5 text-sm font-bold tracking-tight text-neutral-950">
+        <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-neutral-900 font-mono text-xs text-white">N</span>
+        <span>Nimbus</span>
+      </a>
+      <nav class="flex items-center gap-5 text-xs font-medium text-neutral-600">
+        <a href="#gallery" class="hover:text-neutral-950">Templates</a>
+        <a href="#quickstart" class="hover:text-neutral-950">Quick Start</a>
+        <a href="https://github.com/Super-Yojan/nimbus" target="_blank" rel="noopener" class="rounded-md bg-neutral-900 px-3 py-1.5 text-white hover:bg-neutral-700 transition-colors">
+          GitHub →
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="border-b border-neutral-200 bg-white">
+    <div class="mx-auto max-w-6xl px-6 py-16 lg:py-20">
+      <div class="max-w-2xl">
+        <p class="mb-3 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 font-mono text-[11px] text-neutral-600">
+          Zero-dependency Rust SSG · Sub-second builds · Live WS reload
+        </p>
+        <h1 class="text-3xl font-bold tracking-tight text-neutral-950 sm:text-4xl">
+          Build fast, clean websites from Markdown — in one binary.
+        </h1>
+        <p class="mt-4 text-base leading-relaxed text-neutral-600">
+          Nimbus compiles plain Markdown into lightweight static sites ready for GitHub Pages.
+          Pick a built-in template for developer logs, business sites, hobby blogs, or hosted notes — and customize freely.
+        </p>
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a href="#gallery" class="rounded-lg bg-neutral-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors">
+            Explore Templates
+          </a>
+          <a href="#quickstart" class="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 font-mono text-xs text-neutral-800 hover:border-neutral-400 transition-colors">
+            nimbus serve --port 3000
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gallery -->
+  <main id="gallery" class="mx-auto max-w-6xl px-6 py-14">
+    <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight text-neutral-950">Template Gallery</h2>
+        <p class="mt-1 text-sm text-neutral-500">Every preview below is a live static site compiled by Nimbus.</p>
+      </div>
+
+      <!-- Category Filters -->
+      <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter templates">
+        <button type="button" data-filter="all" class="filter-btn rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white cursor-pointer">All (5)</button>
+        <button type="button" data-filter="developer" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Developer</button>
+        <button type="button" data-filter="business" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Business</button>
+        <button type="button" data-filter="hobby" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Hobby Blog</button>
+        <button type="button" data-filter="notes" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Hosted Notes</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+
+      <!-- Card 1: Editorial -->
+      <article data-category="developer" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
+        <a href="./demos/editorial/index.html" class="block border-b border-neutral-200 bg-white">
+          <div class="flex items-center gap-1.5 border-b border-neutral-100 bg-neutral-50 px-3 py-2">
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="ml-2 font-mono text-[10px] text-neutral-400">editorial</span>
+          </div>
+          <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
+            <iframe src="./demos/editorial/posts/zero-copy-buffers.html" title="Editorial template preview" class="preview-frame" loading="lazy"></iframe>
+          </div>
+        </a>
+        <div class="flex flex-1 flex-col justify-between p-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-neutral-950">Editorial</h3>
+              <span class="rounded bg-neutral-100 px-2 py-0.5 font-mono text-[10px] text-neutral-600">Developer · Essays</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
+              Tufte-inspired OpenMono layout with 7-column desktop grid, inline highlighted terms, margin sidenotes, and leader lines.
+            </p>
+          </div>
+          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
+            <a href="./demos/editorial/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
+            <a href="./demos/editorial/posts/zero-copy-buffers.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 2: Developer -->
+      <article data-category="developer" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
+        <a href="./demos/developer/index.html" class="block border-b border-neutral-200 bg-[#0b0d11]">
+          <div class="flex items-center gap-1.5 border-b border-zinc-800 bg-[#111318] px-3 py-2">
+            <span class="h-2 w-2 rounded-full bg-zinc-700"></span>
+            <span class="h-2 w-2 rounded-full bg-zinc-700"></span>
+            <span class="h-2 w-2 rounded-full bg-zinc-700"></span>
+            <span class="ml-2 font-mono text-[10px] text-zinc-500">developer</span>
+          </div>
+          <div class="relative aspect-[16/10] w-full overflow-hidden bg-[#0b0d11]">
+            <iframe src="./demos/developer/index.html" title="Developer template preview" class="preview-frame" loading="lazy"></iframe>
+          </div>
+        </a>
+        <div class="flex flex-1 flex-col justify-between p-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-neutral-950">Developer</h3>
+              <span class="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] text-emerald-700">Developer · Dark</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
+              Crisp dark-mode engineering log &amp; portfolio with availability badge, syntax-highlighted code blocks, and Devicon badges.
+            </p>
+          </div>
+          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
+            <a href="./demos/developer/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
+            <a href="./demos/developer/posts/live-reload-server.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 3: Business -->
+      <article data-category="business" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
+        <a href="./demos/business/index.html" class="block border-b border-neutral-200 bg-slate-50">
+          <div class="flex items-center gap-1.5 border-b border-neutral-100 bg-neutral-50 px-3 py-2">
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="ml-2 font-mono text-[10px] text-neutral-400">business</span>
+          </div>
+          <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
+            <iframe src="./demos/business/index.html" title="Business template preview" class="preview-frame" loading="lazy"></iframe>
+          </div>
+        </a>
+        <div class="flex flex-1 flex-col justify-between p-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-neutral-950">Business Studio</h3>
+              <span class="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] text-indigo-700">Business</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
+              Clean company &amp; studio landing page with hero, contact CTA, and 2-column case studies and product updates.
+            </p>
+          </div>
+          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
+            <a href="./demos/business/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
+            <a href="./demos/business/posts/faster-checkout.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 4: Hobby Blog -->
+      <article data-category="hobby" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
+        <a href="./demos/hobby/index.html" class="block border-b border-neutral-200 bg-[#faf7f2]">
+          <div class="flex items-center gap-1.5 border-b border-[#ece5da] bg-[#f5efe6] px-3 py-2">
+            <span class="h-2 w-2 rounded-full bg-[#d6c9b8]"></span>
+            <span class="h-2 w-2 rounded-full bg-[#d6c9b8]"></span>
+            <span class="h-2 w-2 rounded-full bg-[#d6c9b8]"></span>
+            <span class="ml-2 font-mono text-[10px] text-[#8a7967]">hobby</span>
+          </div>
+          <div class="relative aspect-[16/10] w-full overflow-hidden bg-[#faf7f2]">
+            <iframe src="./demos/hobby/index.html" title="Hobby blog template preview" class="preview-frame" loading="lazy"></iframe>
+          </div>
+        </a>
+        <div class="flex flex-1 flex-col justify-between p-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-neutral-950">Hobby Journal</h3>
+              <span class="rounded bg-amber-50 px-2 py-0.5 font-mono text-[10px] text-amber-800">Hobby Blog</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
+              Warm paper aesthetic with classic serif typography for cooking journals, travel logs, photography, and personal essays.
+            </p>
+          </div>
+          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
+            <a href="./demos/hobby/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
+            <a href="./demos/hobby/posts/country-loaf.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 5: Hosted Notes -->
+      <article data-category="notes" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
+        <a href="./demos/notes/index.html" class="block border-b border-neutral-200 bg-white">
+          <div class="flex items-center gap-1.5 border-b border-neutral-100 bg-neutral-50 px-3 py-2">
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
+            <span class="ml-2 font-mono text-[10px] text-neutral-400">notes</span>
+          </div>
+          <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
+            <iframe src="./demos/notes/index.html" title="Hosted notes template preview" class="preview-frame" loading="lazy"></iframe>
+          </div>
+        </a>
+        <div class="flex flex-1 flex-col justify-between p-5">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-neutral-950">Hosted Notes</h3>
+              <span class="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700">Hosted Notes</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
+              Compact, tabular knowledge base &amp; digital garden with breadcrumbs, quick scanning, and clean code snippets.
+            </p>
+          </div>
+          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
+            <a href="./demos/notes/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
+            <a href="./demos/notes/posts/raft-consensus.html" class="text-neutral-500 hover:text-neutral-900">Sample Note</a>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </main>
+
+  <!-- Quick Start -->
+  <section id="quickstart" class="border-t border-neutral-200 bg-white">
+    <div class="mx-auto max-w-6xl px-6 py-14">
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-center">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight text-neutral-950">Get started in 30 seconds</h2>
+          <p class="mt-2 text-sm leading-relaxed text-neutral-600">
+            Install the Nimbus binary, pick any template in <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-xs">site.toml</code>, write Markdown in <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-xs">content/</code>, and deploy <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-xs">dist/</code> to GitHub Pages.
+          </p>
+        </div>
+        <div class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 text-neutral-100">
+          <div class="border-b border-neutral-800 px-4 py-2 font-mono text-[11px] text-neutral-400">terminal</div>
+          <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed"><code>git clone https://github.com/Super-Yojan/nimbus.git
+cargo install --path nimbus
+
+# Pick a template in site.toml:
+# template = "editorial" | "developer" | "business" | "hobby" | "notes"
+nimbus serve --port 3000</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="border-t border-neutral-200 bg-neutral-50">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-6 text-xs text-neutral-500">
+      <span>Nimbus Static Site Generator</span>
+      <a href="https://github.com/Super-Yojan/nimbus" class="hover:text-neutral-900">Super-Yojan/nimbus</a>
+    </div>
+  </footer>
+
+  <script>
+    const buttons = document.querySelectorAll('.filter-btn');
+    const cards = document.querySelectorAll('.gallery-card');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-filter');
+        buttons.forEach((b) => {
+          b.className =
+            'filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer';
+        });
+        btn.className =
+          'filter-btn rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white cursor-pointer';
+
+        cards.forEach((card) => {
+          const cat = card.getAttribute('data-category');
+          card.style.display = filter === 'all' || cat === filter ? '' : 'none';
+        });
+      });
+    });
+  </script>
+</body>
+
+</html>

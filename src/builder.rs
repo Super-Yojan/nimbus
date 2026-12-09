@@ -110,6 +110,8 @@ pub fn build(cfg: &SiteConfig) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let author_esc = escape_html(&cfg.author);
+    let title_esc = escape_html(&cfg.title);
+    let tagline_esc = escape_html(&cfg.tagline);
     let post_items_html = post_items.join("\n");
     let index_html = templates.render_with_base(
         "index.html",
@@ -117,7 +119,9 @@ pub fn build(cfg: &SiteConfig) -> Result<(), Box<dyn std::error::Error>> {
         "./",
         &[
             ("root_prefix", "./"),
+            ("title", &title_esc),
             ("author", &author_esc),
+            ("tagline", &tagline_esc),
             ("post_items", &post_items_html),
         ],
     )?;

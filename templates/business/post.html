@@ -1,0 +1,47 @@
+  <div class="border-b border-slate-200 bg-white">
+    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+      <a href="{{ root_prefix }}index.html" class="text-sm font-bold tracking-tight text-slate-950">{{ author }}</a>
+      <a href="{{ root_prefix }}index.html" class="text-xs font-medium text-slate-500 hover:text-slate-950">← Back to home</a>
+    </nav>
+  </div>
+
+  <article class="relative mx-auto max-w-[1440px] px-6 py-12 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-10">
+      <div class="lg:col-start-3 lg:col-span-3 border-b border-slate-200 pb-6">
+        <time datetime="{{ iso_date }}" class="text-xs font-semibold uppercase tracking-wider text-indigo-600">{{ display_date }}</time>
+        <h1 class="mt-2 heading-1 tracking-tight">{{ title }}</h1>
+      </div>
+    </div>
+
+{{ body }}
+
+    <nav class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 pt-6">
+      <div class="lg:col-start-3 lg:col-span-3 flex items-center justify-between border-t border-slate-200 pt-6 text-xs font-medium text-slate-600">
+        <a href="{{ root_prefix }}index.html" class="hover:text-slate-950">← All updates</a>
+        {{ next_link }}
+      </div>
+    </nav>
+  </article>
+
+  <script>
+    function copyCode(button) {
+      const pre = button.closest('div').nextElementSibling;
+      const code = (pre.querySelector('code') || pre).textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      const tip = button.querySelector('[data-copy-tip]');
+      if (!tip) return;
+      clearTimeout(button._copyTimer);
+      tip.classList.remove('opacity-0');
+      tip.classList.add('opacity-100');
+      button._copyTimer = setTimeout(() => {
+        tip.classList.remove('opacity-100');
+        tip.classList.add('opacity-0');
+      }, 1400);
+    }
+    function toggleNote(el) {
+      const note = el.nextElementSibling;
+      if (note && note.hasAttribute('data-mobile-note')) note.classList.toggle('hidden');
+    }
+  </script>

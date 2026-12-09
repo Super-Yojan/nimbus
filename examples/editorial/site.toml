@@ -1,0 +1,6 @@
+title = "Systems & Craft"
+author = "Alex Rivera"
+template = "editorial"
+content_dir = "content"
+out_dir = "../../site/demos/editorial"
+static_dirs = ["fonts"]

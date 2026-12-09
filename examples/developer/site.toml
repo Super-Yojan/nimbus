@@ -1,0 +1,7 @@
+title = "dev.log"
+author = "kai-chen"
+tagline = "Systems engineer building fast CLIs, WebGPU experiments, and local-first tools."
+template = "developer"
+content_dir = "content"
+out_dir = "../../site/demos/developer"
+static_dirs = []

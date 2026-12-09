@@ -1,0 +1,10 @@
+        <li>
+          <a href="{{ url }}" class="group flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-xs transition-all hover:border-slate-300 hover:shadow-sm">
+            <div>
+              <time datetime="{{ iso_date }}" class="text-xs font-medium text-indigo-600">{{ display_date }}</time>
+              <h3 class="mt-2 text-base font-semibold text-slate-950 group-hover:text-indigo-700 transition-colors">{{ title }}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-slate-600">{{ summary }}</p>
+            </div>
+            <span class="mt-5 text-xs font-medium text-slate-900 group-hover:translate-x-0.5 transition-transform">Read more →</span>
+          </a>
+        </li>

@@ -1,0 +1,25 @@
+  <main class="mx-auto max-w-3xl px-6 py-14">
+    <header class="mb-12 border-b border-zinc-800/80 pb-8">
+      <div class="flex items-center justify-between gap-4 mb-4">
+        <a href="{{ root_prefix }}index.html" class="font-mono text-sm font-semibold tracking-tight text-zinc-100 hover:text-emerald-400 transition-colors">
+          ~/{{ author }}
+        </a>
+        <span class="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] text-emerald-300">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+          available for projects
+        </span>
+      </div>
+      <h1 class="text-2xl font-bold tracking-tight text-white mb-2">{{ title }}</h1>
+      <p class="text-sm leading-relaxed text-zinc-400">{{ tagline }}</p>
+    </header>
+
+    <section aria-label="Writing">
+      <div class="mb-5 flex items-center justify-between">
+        <h2 class="font-mono text-xs uppercase tracking-widest text-zinc-500">Engineering Log</h2>
+        <span class="font-mono text-xs text-zinc-600">built with nimbus</span>
+      </div>
+      <ul class="space-y-3">
+{{ post_items }}
+      </ul>
+    </section>
+  </main>

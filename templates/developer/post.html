@@ -1,0 +1,48 @@
+  <article class="dev-prose relative mx-auto max-w-[1440px] px-6 py-12 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-8">
+      <header class="lg:col-start-3 lg:col-span-3 flex items-center justify-between border-b border-zinc-800 pb-4">
+        <a href="{{ root_prefix }}index.html" class="font-mono text-xs text-zinc-400 hover:text-emerald-300 transition-colors">
+          ← ~/{{ author }}
+        </a>
+        <time datetime="{{ iso_date }}" class="font-mono text-xs text-zinc-500">{{ display_date }}</time>
+      </header>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-10">
+      <div class="lg:col-start-3 lg:col-span-3">
+        <h1 class="heading-1 tracking-tight">{{ title }}</h1>
+      </div>
+    </div>
+
+{{ body }}
+
+    <nav class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 pt-6">
+      <div class="lg:col-start-3 lg:col-span-3 flex items-center justify-between border-t border-zinc-800 pt-6 font-mono text-xs text-zinc-400">
+        <a href="{{ root_prefix }}index.html" class="hover:text-emerald-300 transition-colors">← All posts</a>
+        {{ next_link }}
+      </div>
+    </nav>
+  </article>
+
+  <script>
+    function copyCode(button) {
+      const pre = button.closest('div').nextElementSibling;
+      const code = (pre.querySelector('code') || pre).textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      const tip = button.querySelector('[data-copy-tip]');
+      if (!tip) return;
+      clearTimeout(button._copyTimer);
+      tip.classList.remove('opacity-0');
+      tip.classList.add('opacity-100');
+      button._copyTimer = setTimeout(() => {
+        tip.classList.remove('opacity-100');
+        tip.classList.add('opacity-0');
+      }, 1400);
+    }
+    function toggleNote(el) {
+      const note = el.nextElementSibling;
+      if (note && note.hasAttribute('data-mobile-note')) note.classList.toggle('hidden');
+    }
+  </script>

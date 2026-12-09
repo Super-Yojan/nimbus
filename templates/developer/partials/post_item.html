@@ -1,0 +1,9 @@
+        <li>
+          <a href="{{ url }}" class="group block rounded-lg border border-zinc-800/80 bg-[#111318] p-4 transition-colors hover:border-zinc-700 hover:bg-[#151821]">
+            <div class="flex items-baseline justify-between gap-4">
+              <span class="font-medium text-zinc-100 group-hover:text-emerald-300 transition-colors">{{ title }}</span>
+              <time datetime="{{ iso_date }}" class="shrink-0 font-mono text-xs text-zinc-500">{{ display_date }}</time>
+            </div>
+            <p class="mt-1.5 text-xs leading-relaxed text-zinc-400">{{ summary }}</p>
+          </a>
+        </li>

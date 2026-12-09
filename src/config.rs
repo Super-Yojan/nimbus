@@ -6,6 +6,7 @@ pub struct SiteConfig {
     pub site_dir: PathBuf,
     pub title: String,
     pub author: String,
+    pub tagline: String,
     pub cname: Option<String>,
     pub template: String,
     pub content_dir: PathBuf,
@@ -20,6 +21,7 @@ impl SiteConfig {
             site_dir: site_dir.to_path_buf(),
             title: "My Site".to_string(),
             author: "Author".to_string(),
+            tagline: String::new(),
             cname: None,
             template: "editorial".to_string(),
             content_dir: site_dir.join("content"),
@@ -48,6 +50,7 @@ impl SiteConfig {
                 match key {
                     "title" => cfg.title = unquote(val),
                     "author" => cfg.author = unquote(val),
+                    "tagline" => cfg.tagline = unquote(val),
                     "cname" => {
                         let v = unquote(val);
                         cfg.cname = if v.is_empty() { None } else { Some(v) };

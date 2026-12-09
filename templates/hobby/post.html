@@ -1,0 +1,44 @@
+  <article class="relative mx-auto max-w-[1440px] px-6 py-14 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-10">
+      <header class="lg:col-start-3 lg:col-span-3 text-center">
+        <a href="{{ root_prefix }}index.html" class="text-xs uppercase tracking-[0.2em] text-[#9a5b3b] hover:underline underline-offset-4">
+          {{ author }}
+        </a>
+        <h1 class="mt-3 heading-1">{{ title }}</h1>
+        <time datetime="{{ iso_date }}" class="mt-2 block text-xs italic text-[#7a6957]">{{ display_date }}</time>
+        <div class="mx-auto mt-6 h-px w-12 bg-[#d6c9b8]"></div>
+      </header>
+    </div>
+
+{{ body }}
+
+    <nav class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 pt-6">
+      <div class="lg:col-start-3 lg:col-span-3 flex items-center justify-between border-t border-[#e7dfd3] pt-6 text-xs text-[#6e5d4b]">
+        <a href="{{ root_prefix }}index.html" class="hover:text-[#9a5b3b]">← Back to journal</a>
+        {{ next_link }}
+      </div>
+    </nav>
+  </article>
+
+  <script>
+    function copyCode(button) {
+      const pre = button.closest('div').nextElementSibling;
+      const code = (pre.querySelector('code') || pre).textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      const tip = button.querySelector('[data-copy-tip]');
+      if (!tip) return;
+      clearTimeout(button._copyTimer);
+      tip.classList.remove('opacity-0');
+      tip.classList.add('opacity-100');
+      button._copyTimer = setTimeout(() => {
+        tip.classList.remove('opacity-100');
+        tip.classList.add('opacity-0');
+      }, 1400);
+    }
+    function toggleNote(el) {
+      const note = el.nextElementSibling;
+      if (note && note.hasAttribute('data-mobile-note')) note.classList.toggle('hidden');
+    }
+  </script>

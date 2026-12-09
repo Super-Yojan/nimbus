@@ -1,0 +1,50 @@
+  <article class="relative mx-auto max-w-[1440px] px-6 py-10 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-6">
+      <nav class="lg:col-start-3 lg:col-span-3 flex items-center justify-between border-b border-zinc-200 pb-3 font-mono text-xs text-zinc-500">
+        <div>
+          <a href="{{ root_prefix }}index.html" class="hover:text-zinc-900">notes</a>
+          <span class="mx-1.5 text-zinc-300">/</span>
+          <span class="text-zinc-900">{{ title }}</span>
+        </div>
+        <time datetime="{{ iso_date }}" class="text-[11px] text-zinc-400">{{ display_date }}</time>
+      </nav>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-8">
+      <div class="lg:col-start-3 lg:col-span-3">
+        <h1 class="heading-1">{{ title }}</h1>
+      </div>
+    </div>
+
+{{ body }}
+
+    <nav class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 pt-4">
+      <div class="lg:col-start-3 lg:col-span-3 flex items-center justify-between border-t border-zinc-200 pt-5 font-mono text-xs text-zinc-500">
+        <a href="{{ root_prefix }}index.html" class="hover:text-zinc-900">← Index</a>
+        {{ next_link }}
+      </div>
+    </nav>
+  </article>
+
+  <script>
+    function copyCode(button) {
+      const pre = button.closest('div').nextElementSibling;
+      const code = (pre.querySelector('code') || pre).textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      const tip = button.querySelector('[data-copy-tip]');
+      if (!tip) return;
+      clearTimeout(button._copyTimer);
+      tip.classList.remove('opacity-0');
+      tip.classList.add('opacity-100');
+      button._copyTimer = setTimeout(() => {
+        tip.classList.remove('opacity-100');
+        tip.classList.add('opacity-0');
+      }, 1400);
+    }
+    function toggleNote(el) {
+      const note = el.nextElementSibling;
+      if (note && note.hasAttribute('data-mobile-note')) note.classList.toggle('hidden');
+    }
+  </script>

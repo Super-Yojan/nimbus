@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }}</title>
+  <link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/gh/devicons/devicon@latest/devicon.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    :root {
+      --base-text: 15px;
+    }
+
+    body {
+      font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+    }
+
+    code, pre, .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .heading-1 { font-size: 1.85rem; line-height: 1.25; font-weight: 700; color: #2c241b; }
+    .heading-2 { font-size: 1.25rem; line-height: 1.35; font-weight: 700; color: #3a2f24; }
+    .heading-3 { font-size: 1.05rem; line-height: 1.4; font-weight: 600; color: #544637; }
+    .heading-4 { font-size: 0.95rem; line-height: 1.4; font-weight: 600; color: #6e5d4b; }
+
+    .tok-kw   { color: #9a3412; font-weight: 500; }
+    .tok-fn   { color: #1e40af; }
+    .tok-type { color: #115e59; }
+    .tok-str  { color: #3f6212; }
+    .tok-num  { color: #b45309; }
+    .tok-com  { color: #78716c; font-style: italic; }
+    .tok-op   { color: #57534e; }
+  </style>
+</head>
+
+<body class="min-h-screen bg-[#faf7f2] text-[#2c241b] antialiased selection:bg-amber-200/60">
+{{ content }}
+</body>
+
+</html>

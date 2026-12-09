@@ -1,0 +1,40 @@
+  <div class="border-b border-slate-200 bg-white">
+    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+      <a href="{{ root_prefix }}index.html" class="text-base font-bold tracking-tight text-slate-950">
+        {{ title }}
+      </a>
+      <div class="flex items-center gap-6 text-sm text-slate-600">
+        <a href="#updates" class="hover:text-slate-950">Updates</a>
+        <a href="mailto:hello@example.com" class="rounded-md bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-700 transition-colors">
+          Contact Us
+        </a>
+      </div>
+    </nav>
+
+    <section class="mx-auto max-w-5xl px-6 py-16 lg:py-20">
+      <p class="mb-3 text-xs font-semibold uppercase tracking-widest text-indigo-600">{{ author }}</p>
+      <h1 class="max-w-2xl text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+        {{ title }}
+      </h1>
+      <p class="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
+        {{ tagline }}
+      </p>
+    </section>
+  </div>
+
+  <main id="updates" class="mx-auto max-w-5xl px-6 py-14">
+    <div class="mb-8 flex items-baseline justify-between">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Latest News &amp; Case Studies</h2>
+      <span class="text-xs text-slate-400">Published with Nimbus</span>
+    </div>
+    <ul class="grid grid-cols-1 gap-5 md:grid-cols-2">
+{{ post_items }}
+    </ul>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white mt-12">
+    <div class="mx-auto max-w-5xl px-6 py-8 flex items-center justify-between text-xs text-slate-500">
+      <span>© {{ author }}</span>
+      <span>Fast static site powered by Nimbus</span>
+    </div>
+  </footer>
