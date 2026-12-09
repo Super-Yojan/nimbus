@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE (throwaway): Three structurally different GPUI desktop app layouts for Nimbus,
+  switchable via ?variant=A|B|C and the floating bottom bar.
+  Question: What should a keyboard-driven, note-taking-first Nimbus GUI (default Editorial theme) look like?
+-->
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus GUI Prototype (GPUI Concept)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    @font-face {
+      font-family: "OpenMono";
+      src: url("../examples/editorial/fonts/OpenMono-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "OpenMono";
+      src: url("../examples/editorial/fonts/OpenMono-Medium.woff2") format("woff2");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "OpenMono";
+      src: url("../examples/editorial/fonts/OpenMono-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    body {
+      font-family: "OpenMono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+
+    textarea {
+      resize: none;
+      outline: none;
+    }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid #d4d4d8;
+      border-radius: 4px;
+      padding: 0 4px;
+      font-size: 10px;
+      line-height: 16px;
+      color: #52525b;
+      background: #fafafa;
+    }
+
+    /* Template preview themes */
+    .tpl-editorial { background: #ffffff; color: #171717; font-family: "OpenMono", monospace; }
+    .tpl-developer { background: #0b0d11; color: #e4e4e7; font-family: ui-sans-serif, system-ui, sans-serif; }
+    .tpl-business  { background: #f8fafc; color: #0f172a; font-family: ui-sans-serif, system-ui, sans-serif; }
+    .tpl-hobby     { background: #faf7f2; color: #2c241b; font-family: Georgia, serif; }
+    .tpl-notes     { background: #ffffff; color: #18181b; font-family: ui-sans-serif, system-ui, sans-serif; }
+  </style>
+</head>
+
+<body class="h-screen w-screen overflow-hidden bg-neutral-100 text-neutral-900 antialiased select-none">
+
+  <!-- App Root -->
+  <div id="app" class="flex h-full w-full flex-col"></div>
+
+  <!-- Command Palette (Cmd+K) -->
+  <div id="palette-backdrop" class="fixed inset-0 z-40 hidden items-start justify-center bg-black/25 pt-24 backdrop-blur-[1px]">
+    <div class="w-full max-w-lg overflow-hidden rounded-xl border border-neutral-300 bg-white shadow-2xl">
+      <div class="flex items-center gap-2 border-b border-neutral-200 px-3.5 py-2.5">
+        <span class="text-xs text-neutral-400">&gt;</span>
+        <input id="palette-input" type="text" placeholder="Type a command, note, or template..." class="w-full bg-transparent text-xs text-neutral-900 outline-none placeholder:text-neutral-400" />
+        <span class="kbd">ESC</span>
+      </div>
+      <ul id="palette-list" class="max-h-72 overflow-y-auto divide-y divide-neutral-100 text-xs"></ul>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed right-5 top-12 z-40 rounded-md border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-[11px] text-white opacity-0 shadow-lg transition-opacity duration-150"></div>
+
+  <!-- Floating Prototype Variant Switcher (bottom-centre) -->
+  <div id="prototype-switcher" class="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-neutral-700 bg-neutral-950/95 px-2.5 py-1.5 text-[11px] text-neutral-100 shadow-xl backdrop-blur-md">
+    <button id="prev-variant" type="button" title="Previous variant (←)" class="flex h-6 w-6 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-800 hover:text-white cursor-pointer">←</button>
+    <span id="variant-label" class="px-2 font-medium tracking-tight whitespace-nowrap"></span>
+    <button id="next-variant" type="button" title="Next variant (→)" class="flex h-6 w-6 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-800 hover:text-white cursor-pointer">→</button>
+  </div>
+
+  <script>
+    const VARIANTS = [
+      { key: 'A', name: 'Split Workbench (Zed / GPUI)' },
+      { key: 'B', name: 'Zen Focus Writer (Keyboard-Only)' },
+      { key: 'C', name: '3-Column Site Studio' },
+    ];
+
+    const TEMPLATES = [
+      { id: 'editorial', label: 'Editorial', desc: 'OpenMono · 7-col sidenotes' },
+      { id: 'developer', label: 'Developer', desc: 'Dark mode · engineering log' },
+      { id: 'business',  label: 'Business',  desc: 'Clean studio · case studies' },
+      { id: 'hobby',     label: 'Hobby',     desc: 'Warm paper · serif journal' },
+      { id: 'notes',     label: 'Notes',     desc: 'Compact wiki · digital garden' },
+    ];
+
+    const state = {
+      variant: 'A',
+      site: {
+        title: 'Yojan Gautam',
+        author: 'Yojan Gautam',
+        cname: 'super-yojan.dev',
+        template: 'editorial',
+      },
+      zenPreview: false,
+      studioTab: 'edit', // 'edit' | 'preview'
+      lastBuild: 'Built 2s ago · dist/ ready',
+      activeNoteId: 'attention-in-mlx',
+      notes: [
+        {
+          id: 'attention-in-mlx',
+          title: 'Attention in MLX',
+          date: '2026-12-08',
+          summary: 'Fused attention on Apple Silicon.',
+          body: `Unified memory changes how we think about attention kernels on Apple Silicon. Instead of copying tensors across a PCIe bus, MLX evaluates operations lazily within a single shared address space.
+
+Standard scaled dot-product attention quickly saturates ==memory bandwidth==[[right] [Memory bandwidth is the rate at which data can move to and from memory.]] before compute units reach peak utilization.
+
+1. Compute the ==scale==[[left] [The scale depends on the query's head dimension.]]
+2. Call the fused kernel
+3. Evaluate before timing
+
+\`\`\`python
+import mlx.core as mx
+
+def attention(q, k, v):
+  scale = q.shape[-1] ** -0.5
+  return mx.fast.scaled_dot_product_attention(q, k, v, scale=scale)
+\`\`\``,
+        },
+        {
+          id: 'zero-copy-buffers',
+          title: 'Zero-Copy Buffers',
+          date: '2026-11-29',
+          summary: 'Keeping memory overhead flat with slices.',
+          body: `Borrowing slices directly from the input buffer avoids intermediate heap allocations and keeps static site builds under a millisecond.
+
+## Core Rule
+
+Never allocate a new String when a \`&str\` slice into the source file already exists.`,
+        },
+        {
+          id: 'kv-cache-notes',
+          title: 'KV Cache Notes',
+          date: '2026-11-18',
+          summary: 'Trading memory for faster decoding.',
+          body: `Autoregressive decoding recomputes attention over all prior tokens unless keys and values are cached across steps.
+
+1. Pre-allocate cache pages per layer
+2. Append new K/V projections in place
+3. Quantize older pages to 4-bit when context grows`,
+        },
+      ],
+    };
+
+    // Read initial ?variant= from URL
+    function initVariantFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const v = (params.get('variant') || 'A').toUpperCase();
+      state.variant = VARIANTS.some((x) => x.key === v) ? v : 'A';
+    }
+
+    function setVariant(key) {
+      state.variant = key;
+      const url = new URL(window.location.href);
+      url.searchParams.set('variant', key);
+      window.history.replaceState({}, '', url);
+      render();
+    }
+
+    function cycleVariant(delta) {
+      const idx = VARIANTS.findIndex((v) => v.key === state.variant);
+      const next = VARIANTS[(idx + delta + VARIANTS.length) % VARIANTS.length];
+      setVariant(next.key);
+    }
+
+    function activeNote() {
+      return state.notes.find((n) => n.id === state.activeNoteId) || state.notes[0];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    function triggerBuild(publish = false) {
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      state.lastBuild = publish
+        ? `Deployed to ${state.site.cname} at ${now}`
+        : `Compiled ${state.notes.length} notes (${state.site.template}) at ${now}`;
+      showToast(publish ? `Published dist/ → ${state.site.cname}` : `Built dist/ with "${state.site.template}"`);
+      render();
+    }
+
+    function createNewNote() {
+      const n = state.notes.length + 1;
+      const id = `untitled-note-${n}`;
+      state.notes.unshift({
+        id,
+        title: `Untitled Note ${n}`,
+        date: '2026-12-08',
+        summary: 'Draft note created in Nimbus GUI.',
+        body: `Start writing in Markdown...\n\nHighlight any term with ==sidenotes==[[right] [Notes appear in the margin on desktop.]].`,
+      });
+      state.activeNoteId = id;
+      showToast('Created new note');
+      render();
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Minimal live Markdown + sidenote preview renderer
+    function renderPreviewHtml(note, tpl) {
+      const isDark = tpl === 'developer';
+      const muted = isDark ? 'text-zinc-400' : 'text-neutral-500';
+      const border = isDark ? 'border-zinc-800' : 'border-neutral-200';
+      const codeBg = isDark ? 'bg-[#111318] border-zinc-800 text-zinc-200' : 'bg-white border-neutral-300 text-neutral-800';
+      const codeHdr = isDark ? 'bg-[#181b22] border-zinc-800 text-zinc-400' : 'bg-neutral-100/70 border-neutral-200 text-neutral-600';
+
+      const lines = note.body.split('\n');
+      let html = '';
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i].trim();
+        if (!line) { i++; continue; }
+
+        if (line.startsWith('```')) {
+          const lang = line.slice(3).trim() || 'code';
+          i++;
+          const codeLines = [];
+          while (i < lines.length && !lines[i].trim().startsWith('```')) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          i++;
+          html += `
+            <div class="my-5 overflow-hidden rounded-lg border ${codeBg}">
+              <div class="border-b px-3 py-1.5 text-[10px] ${codeHdr}">${escapeHtml(lang)}</div>
+              <pre class="overflow-x-auto p-3 text-[11.5px] leading-relaxed"><code>${escapeHtml(codeLines.join('\n'))}</code></pre>
+            </div>`;
+          continue;
+        }
+
+        if (line.startsWith('## ')) {
+          html += `<h2 class="mt-6 mb-2 text-[13.5px] font-semibold">${escapeHtml(line.slice(3))}</h2>`;
+          i++;
+          continue;
+        }
+
+        if (/^\d+\.\s/.test(line)) {
+          const items = [];
+          const notes = [];
+          while (i < lines.length && /^\d+\.\s/.test(lines[i].trim())) {
+            items.push(formatInline(lines[i].trim().replace(/^\d+\.\s/, ''), notes));
+            i++;
+          }
+          const sideHtml = notes.length
+            ? `<div class="mt-2 border-l-2 border-[#d8a3a8] pl-2.5 text-[10.5px] ${muted}">${notes.map((n) => `<div>${escapeHtml(n)}</div>`).join('')}</div>`
+            : '';
+          html += `<ol class="my-4 list-decimal list-inside space-y-1 text-[13px]">${items.map((x) => `<li>${x}</li>`).join('')}</ol>${sideHtml}`;
+          continue;
+        }
+
+        // Paragraph
+        const para = [];
+        while (i < lines.length && lines[i].trim() && !lines[i].trim().startsWith('```') && !lines[i].trim().startsWith('## ') && !/^\d+\.\s/.test(lines[i].trim())) {
+          para.push(lines[i].trim());
+          i++;
+        }
+        const notes = [];
+        const rendered = formatInline(para.join(' '), notes);
+        const sideHtml = notes.length
+          ? `<div class="mt-2 border-l-2 border-[#d8a3a8] pl-2.5 text-[10.5px] ${muted}">${notes.map((n) => `<div>${escapeHtml(n)}</div>`).join('')}</div>`
+          : '';
+        html += `<p class="my-4 text-[13px] leading-[1.7]">${rendered}</p>${sideHtml}`;
+      }
+
+      return `
+        <div class="tpl-${tpl} min-h-full p-8 transition-colors">
+          <div class="mx-auto max-w-xl">
+            <div class="mb-6 flex items-baseline justify-between border-b ${border} pb-3">
+              <span class="text-xs ${muted}">${escapeHtml(state.site.author)}</span>
+              <span class="text-[11px] ${muted}">${escapeHtml(note.date)}</span>
+            </div>
+            <h1 class="mb-5 text-sm font-bold tracking-tight">${escapeHtml(note.title)}</h1>
+            ${html}
+          </div>
+        </div>
+      `;
+    }
+
+    function formatInline(text, collectedNotes) {
+      let safe = escapeHtml(text);
+      safe = safe.replace(/==([^=]+)==\[\[(?:left|right)\]\s*\[([^\]]+)\]\]/g, (_, term, note) => {
+        collectedNotes.push(note);
+        return `<span class="text-[#a64b55] underline decoration-[#d8a3a8] underline-offset-4">${term}</span>`;
+      });
+      safe = safe.replace(/==([^=]+)==/g, '<span class="text-[#a64b55] underline decoration-[#d8a3a8] underline-offset-4">$1</span>');
+      safe = safe.replace(/`([^`]+)`/g, '<code class="rounded bg-neutral-200/60 px-1 py-0.5 text-[11px]">$1</code>');
+      return safe;
+    }
+
+    function macTitlebar(extraRight = '') {
+      return `
+        <div class="flex h-9 shrink-0 items-center justify-between border-b border-neutral-200 bg-neutral-50 px-3.5">
+          <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-neutral-300"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-neutral-300"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-neutral-300"></span>
+            </div>
+            <span class="text-[11px] font-semibold text-neutral-800">Nimbus</span>
+            <span class="text-[11px] text-neutral-400">/</span>
+            <span class="text-[11px] text-neutral-600">${escapeHtml(state.site.cname)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openPalette()" class="flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-2.5 py-0.5 text-[11px] text-neutral-500 hover:border-neutral-300 hover:text-neutral-800 cursor-pointer">
+              <span>Command Palette</span>
+              <span class="kbd">⌘K</span>
+            </button>
+            ${extraRight}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VARIANT A: Zed / GPUI Split Workbench
+    // =========================================================================
+    function renderVariantA() {
+      const note = activeNote();
+      return `
+        ${macTitlebar(`
+          <button type="button" onclick="triggerBuild(true)" class="rounded-md bg-neutral-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-neutral-700 cursor-pointer">Publish ⌘⇧P</button>
+        `)}
+        <div class="flex min-h-0 flex-1">
+          <!-- Left Explorer Rail -->
+          <aside class="flex w-56 shrink-0 flex-col border-r border-neutral-200 bg-neutral-50/70">
+            <div class="flex items-center justify-between px-3 pt-3 pb-1.5">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Notes (${state.notes.length})</span>
+              <button type="button" onclick="createNewNote()" title="New note (⌘N)" class="rounded px-1.5 py-0.5 text-[11px] text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 cursor-pointer">+</button>
+            </div>
+            <ul class="flex-1 space-y-0.5 overflow-y-auto px-2">
+              ${state.notes.map((n) => `
+                <li>
+                  <button type="button" onclick="selectNote('${n.id}')" class="flex w-full flex-col rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer ${n.id === note.id ? 'bg-neutral-200/80 text-neutral-950 font-medium' : 'text-neutral-600 hover:bg-neutral-200/40'}">
+                    <span class="truncate text-[12px]">${escapeHtml(n.title)}</span>
+                    <span class="text-[10px] text-neutral-400">${escapeHtml(n.date)}</span>
+                  </button>
+                </li>
+              `).join('')}
+            </ul>
+
+            <!-- Template Picker -->
+            <div class="border-t border-neutral-200 p-3">
+              <div class="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Template</div>
+              <div class="grid grid-cols-1 gap-1">
+                ${TEMPLATES.map((t) => `
+                  <button type="button" onclick="selectTemplate('${t.id}')" class="flex items-center justify-between rounded px-2 py-1 text-left text-[11px] cursor-pointer ${state.site.template === t.id ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-200/60'}">
+                    <span>${t.label}</span>
+                    ${state.site.template === t.id ? '<span class="text-[9px] opacity-70">active</span>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </aside>
+
+          <!-- Center Markdown Editor -->
+          <section class="flex min-w-0 flex-1 flex-col border-r border-neutral-200 bg-white">
+            <div class="flex items-center justify-between border-b border-neutral-100 px-4 py-2 text-[11px] text-neutral-400">
+              <span>content/${escapeHtml(note.id)}.md</span>
+              <span>Markdown · UTF-8</span>
+            </div>
+            <div class="border-b border-neutral-100 px-5 py-3">
+              <input id="note-title-input" type="text" value="${escapeHtml(note.title)}" oninput="updateTitle(this.value)" class="w-full text-sm font-bold text-neutral-950 outline-none" />
+              <input type="text" value="${escapeHtml(note.summary)}" oninput="updateSummary(this.value)" class="mt-1 w-full text-[11px] text-neutral-500 outline-none" />
+            </div>
+            <textarea id="note-body-input" oninput="updateBody(this.value)" class="flex-1 w-full bg-white p-5 text-[12.5px] leading-[1.75] text-neutral-800">${escapeHtml(note.body)}</textarea>
+          </section>
+
+          <!-- Right Live Preview -->
+          <section class="flex min-w-0 flex-1 flex-col bg-neutral-100">
+            <div class="flex items-center justify-between border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-[11px] text-neutral-500">
+              <span>Live Preview · <strong class="text-neutral-800">${state.site.template}</strong></span>
+              <span class="text-[10px] text-emerald-600">● hot reload</span>
+            </div>
+            <div id="live-preview" class="flex-1 overflow-y-auto">
+              ${renderPreviewHtml(note, state.site.template)}
+            </div>
+          </section>
+        </div>
+
+        <!-- GPUI Status Bar -->
+        <footer class="flex h-7 shrink-0 items-center justify-between border-t border-neutral-200 bg-neutral-50 px-3.5 text-[10.5px] text-neutral-500">
+          <div class="flex items-center gap-4">
+            <span>NORMAL</span>
+            <span>template: <strong class="text-neutral-800">${state.site.template}</strong></span>
+            <span>${escapeHtml(state.lastBuild)}</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span><span class="kbd">⌘K</span> commands</span>
+            <span><span class="kbd">⌘N</span> new note</span>
+            <span><span class="kbd">⌘⇧P</span> publish</span>
+          </div>
+        </footer>
+      `;
+    }
+
+    // =========================================================================
+    // VARIANT B: Zen Focus Writer (Zero-Chrome Keyboard-Driven Editorial)
+    // =========================================================================
+    function renderVariantB() {
+      const note = activeNote();
+      return `
+        <div class="flex h-full w-full flex-col bg-white">
+          <!-- Whisper-quiet top bar -->
+          <header class="flex h-11 shrink-0 items-center justify-between px-8 text-[11px] text-neutral-400">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="openPalette()" class="hover:text-neutral-900 cursor-pointer">${escapeHtml(state.site.author)}</button>
+              <span>/</span>
+              <button type="button" onclick="openPalette()" class="text-neutral-700 hover:underline underline-offset-4 cursor-pointer">${escapeHtml(note.title)}</button>
+            </div>
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="toggleZenPreview()" class="rounded border border-neutral-200 px-2 py-0.5 text-[11px] text-neutral-600 hover:border-neutral-400 hover:text-neutral-900 cursor-pointer">
+                ${state.zenPreview ? 'Edit Markdown' : 'Preview (' + state.site.template + ')'} <span class="kbd ml-1">⌘\\</span>
+              </button>
+              <button type="button" onclick="triggerBuild(true)" class="hover:text-neutral-950 cursor-pointer">Publish</button>
+            </div>
+          </header>
+
+          <!-- Centered Editorial Canvas -->
+          <main class="flex-1 overflow-y-auto">
+            ${state.zenPreview
+              ? `<div id="live-preview" class="h-full">${renderPreviewHtml(note, state.site.template)}</div>`
+              : `
+                <div class="mx-auto max-w-2xl px-8 py-10">
+                  <div class="mb-6 flex items-baseline justify-between">
+                    <input id="note-title-input" type="text" value="${escapeHtml(note.title)}" oninput="updateTitle(this.value)" class="w-full text-base font-bold text-neutral-950 outline-none" />
+                    <span class="shrink-0 text-xs text-neutral-400">${escapeHtml(note.date)}</span>
+                  </div>
+                  <textarea id="note-body-input" oninput="updateBody(this.value)" class="h-[68vh] w-full bg-transparent text-[13.5px] leading-[1.8] text-neutral-800">${escapeHtml(note.body)}</textarea>
+                </div>
+              `
+            }
+          </main>
+
+          <!-- Subtle keybinding footer -->
+          <footer class="flex h-10 shrink-0 items-center justify-between px-8 text-[10.5px] text-neutral-400">
+            <span>${escapeHtml(state.lastBuild)}</span>
+            <div class="flex items-center gap-4">
+              <span><span class="kbd">⌘K</span> switch note / template</span>
+              <span><span class="kbd">⌘\\</span> toggle preview</span>
+              <span><span class="kbd">⌘N</span> new note</span>
+            </div>
+          </footer>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // VARIANT C: 3-Column Site Studio (Site Manager + Notes List + Canvas)
+    // =========================================================================
+    function renderVariantC() {
+      const note = activeNote();
+      return `
+        ${macTitlebar(`
+          <div class="flex items-center rounded-md border border-neutral-200 bg-white p-0.5 text-[11px]">
+            <button type="button" onclick="setStudioTab('edit')" class="rounded px-2 py-0.5 cursor-pointer ${state.studioTab === 'edit' ? 'bg-neutral-900 text-white' : 'text-neutral-500'}">Write</button>
+            <button type="button" onclick="setStudioTab('preview')" class="rounded px-2 py-0.5 cursor-pointer ${state.studioTab === 'preview' ? 'bg-neutral-900 text-white' : 'text-neutral-500'}">Preview</button>
+          </div>
+          <button type="button" onclick="triggerBuild(true)" class="rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-800 cursor-pointer">Deploy Site</button>
+        `)}
+        <div class="flex min-h-0 flex-1">
+          <!-- Column 1: Site & Theme Settings -->
+          <aside class="flex w-60 shrink-0 flex-col justify-between border-r border-neutral-200 bg-neutral-100/70 p-4">
+            <div class="space-y-5">
+              <div>
+                <div class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Site Settings</div>
+                <div class="space-y-2 text-[11px]">
+                  <label class="block">
+                    <span class="text-neutral-500">Title</span>
+                    <input type="text" value="${escapeHtml(state.site.title)}" oninput="updateSiteField('title', this.value)" class="mt-0.5 w-full rounded border border-neutral-200 bg-white px-2 py-1 text-neutral-900 outline-none focus:border-neutral-400" />
+                  </label>
+                  <label class="block">
+                    <span class="text-neutral-500">Domain (CNAME)</span>
+                    <input type="text" value="${escapeHtml(state.site.cname)}" oninput="updateSiteField('cname', this.value)" class="mt-0.5 w-full rounded border border-neutral-200 bg-white px-2 py-1 text-neutral-900 outline-none focus:border-neutral-400" />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <div class="mb-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Theme / Template</div>
+                <div class="space-y-1.5">
+                  ${TEMPLATES.map((t) => `
+                    <button type="button" onclick="selectTemplate('${t.id}')" class="block w-full rounded-lg border p-2 text-left transition-colors cursor-pointer ${state.site.template === t.id ? 'border-neutral-900 bg-white shadow-xs' : 'border-transparent hover:bg-white/60'}">
+                      <div class="flex items-center justify-between text-[11.5px] font-semibold text-neutral-900">
+                        <span>${t.label}</span>
+                        ${state.site.template === t.id ? '<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>' : ''}
+                      </div>
+                      <div class="mt-0.5 text-[10px] text-neutral-500">${t.desc}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-neutral-200 bg-white p-2.5 text-[10.5px] text-neutral-500">
+              <div class="font-semibold text-neutral-800">Deployment</div>
+              <div class="mt-0.5">${escapeHtml(state.lastBuild)}</div>
+            </div>
+          </aside>
+
+          <!-- Column 2: Notes List -->
+          <section class="flex w-64 shrink-0 flex-col border-r border-neutral-200 bg-white">
+            <div class="flex items-center justify-between border-b border-neutral-100 px-3.5 py-2.5">
+              <span class="text-[11px] font-semibold text-neutral-700">Posts (${state.notes.length})</span>
+              <button type="button" onclick="createNewNote()" class="rounded border border-neutral-200 px-2 py-0.5 text-[11px] text-neutral-700 hover:bg-neutral-50 cursor-pointer">+ New</button>
+            </div>
+            <ul class="flex-1 divide-y divide-neutral-100 overflow-y-auto">
+              ${state.notes.map((n) => `
+                <li>
+                  <button type="button" onclick="selectNote('${n.id}')" class="block w-full px-3.5 py-3 text-left transition-colors cursor-pointer ${n.id === note.id ? 'bg-neutral-100' : 'hover:bg-neutral-50'}">
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="truncate text-[12px] font-semibold text-neutral-900">${escapeHtml(n.title)}</span>
+                      <span class="shrink-0 text-[10px] text-neutral-400">${escapeHtml(n.date.slice(5))}</span>
+                    </div>
+                    <p class="mt-1 line-clamp-2 text-[11px] text-neutral-500">${escapeHtml(n.summary)}</p>
+                  </button>
+                </li>
+              `).join('')}
+            </ul>
+          </section>
+
+          <!-- Column 3: Document Canvas -->
+          <main class="flex min-w-0 flex-1 flex-col bg-white">
+            ${state.studioTab === 'preview'
+              ? `<div id="live-preview" class="flex-1 overflow-y-auto">${renderPreviewHtml(note, state.site.template)}</div>`
+              : `
+                <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col px-8 py-8">
+                  <input id="note-title-input" type="text" value="${escapeHtml(note.title)}" oninput="updateTitle(this.value)" class="text-base font-bold text-neutral-950 outline-none" />
+                  <input type="text" value="${escapeHtml(note.summary)}" oninput="updateSummary(this.value)" class="mt-1 mb-5 border-b border-neutral-100 pb-3 text-xs text-neutral-500 outline-none" />
+                  <textarea id="note-body-input" oninput="updateBody(this.value)" class="flex-1 w-full text-[13px] leading-[1.75] text-neutral-800">${escapeHtml(note.body)}</textarea>
+                </div>
+              `
+            }
+          </main>
+        </div>
+      `;
+    }
+
+    // Actions
+    function selectNote(id) { state.activeNoteId = id; render(); }
+    function selectTemplate(id) { state.site.template = id; showToast(`Switched template → ${id}`); render(); }
+    function toggleZenPreview() { state.zenPreview = !state.zenPreview; render(); }
+    function setStudioTab(tab) { state.studioTab = tab; render(); }
+    function updateSiteField(k, v) { state.site[k] = v; }
+
+    function updateTitle(val) {
+      activeNote().title = val;
+      refreshLivePreview();
+    }
+    function updateSummary(val) {
+      activeNote().summary = val;
+    }
+    function updateBody(val) {
+      activeNote().body = val;
+      refreshLivePreview();
+    }
+    function refreshLivePreview() {
+      const el = document.getElementById('live-preview');
+      if (el) el.innerHTML = renderPreviewHtml(activeNote(), state.site.template);
+    }
+
+    // Command Palette
+    function getCommands() {
+      return [
+        { label: 'New Note', hint: '⌘N', run: createNewNote },
+        { label: 'Build & Publish Site', hint: '⌘⇧P', run: () => triggerBuild(true) },
+        { label: 'Toggle Preview (Zen Mode)', hint: '⌘\\', run: () => { state.zenPreview = !state.zenPreview; state.studioTab = state.studioTab === 'edit' ? 'preview' : 'edit'; render(); } },
+        ...TEMPLATES.map((t) => ({ label: `Template: ${t.label}`, hint: t.desc, run: () => selectTemplate(t.id) })),
+        ...state.notes.map((n) => ({ label: `Open Note: ${n.title}`, hint: n.date, run: () => selectNote(n.id) })),
+        ...VARIANTS.map((v) => ({ label: `Switch Prototype Variant ${v.key}`, hint: v.name, run: () => setVariant(v.key) })),
+      ];
+    }
+
+    function openPalette() {
+      const backdrop = document.getElementById('palette-backdrop');
+      const input = document.getElementById('palette-input');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+      input.value = '';
+      renderPaletteList('');
+      input.focus();
+    }
+
+    function closePalette() {
+      const backdrop = document.getElementById('palette-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    function renderPaletteList(query) {
+      const list = document.getElementById('palette-list');
+      const q = query.toLowerCase();
+      const items = getCommands().filter((c) => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+      list.innerHTML = items.map((item, idx) => `
+        <li>
+          <button type="button" data-cmd-idx="${idx}" class="flex w-full items-center justify-between px-3.5 py-2 text-left hover:bg-neutral-100 cursor-pointer">
+            <span class="text-neutral-900">${escapeHtml(item.label)}</span>
+            <span class="text-[10.5px] text-neutral-400">${escapeHtml(item.hint)}</span>
+          </button>
+        </li>
+      `).join('');
+      list.querySelectorAll('button').forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          closePalette();
+          items[idx].run();
+        });
+      });
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.variant === 'A') app.innerHTML = renderVariantA();
+      else if (state.variant === 'B') app.innerHTML = renderVariantB();
+      else app.innerHTML = renderVariantC();
+
+      const current = VARIANTS.find((v) => v.key === state.variant);
+      document.getElementById('variant-label').textContent = `${current.key} (${current.name})`;
+    }
+
+    // Wire switcher & keyboard shortcuts
+    document.getElementById('prev-variant').addEventListener('click', () => cycleVariant(-1));
+    document.getElementById('next-variant').addEventListener('click', () => cycleVariant(1));
+    document.getElementById('palette-input').addEventListener('input', (e) => renderPaletteList(e.target.value));
+    document.getElementById('palette-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'palette-backdrop') closePalette();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      const isEditing = tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openPalette();
+        return;
+      }
+      if (e.key === 'Escape') {
+        closePalette();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        triggerBuild(true);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+        e.preventDefault();
+        toggleZenPreview();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        createNewNote();
+        return;
+      }
+
+      // Arrow keys switch variants ONLY when not typing in an input/textarea
+      if (!isEditing && e.key === 'ArrowLeft') {
+        cycleVariant(-1);
+      } else if (!isEditing && e.key === 'ArrowRight') {
+        cycleVariant(1);
+      }
+    });
+
+    initVariantFromUrl();
+    render();
+  </script>
+</body>
+
+</html>
