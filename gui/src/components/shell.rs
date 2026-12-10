@@ -119,6 +119,7 @@ pub fn app_shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
             |s: &mut AppState| &mut s.onboarding,
             |s: &mut AppState, tx: &mut Tx| s.open_folder(tx),
             |s: &mut AppState| s.finish_onboarding(),
+            |s: &mut AppState| s.onboarding.active = false,
         )
         .grid_place(2, 5, 1, 3)
     };
@@ -190,7 +191,10 @@ pub fn app_shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
                     &s.sidebar,
                     s.images.as_ref(),
                     |s: &mut AppState| &mut s.sidebar,
-                    |s: &mut AppState, path| s.open_file(path),
+                    |s: &mut AppState, path, tx: &mut Tx| {
+                        s.open_file(path);
+                        s.editor.focus_editor(tx);
+                    },
                     |s: &mut AppState, tx: &mut Tx| s.new_note(tx),
                     |s: &mut AppState, tx: &mut Tx| s.open_folder(tx),
                 )

@@ -29,7 +29,7 @@ pub struct Document {
 
 impl Document {
     pub fn parse(raw: &str, fallback_title: &str) -> Self {
-        let (fm_str, body) = split_frontmatter(raw);
+        let (fm_str, body) = nimbus::markdown::split_frontmatter(raw);
         let mut title = String::new();
         let mut date = String::new();
         let mut sites = Vec::new();
@@ -40,13 +40,13 @@ impl Document {
             if let Some((k, v)) = line.split_once(':') {
                 let key = k.trim();
                 let val = v.trim().trim_matches('"').trim_matches('\'').to_string();
-                match key {
+                match key.to_ascii_lowercase().as_str() {
                     "title" => title = val,
                     "date" => date = val,
                     "publish" => sites = nimbus::markdown::parse_publish_value(&val),
                     "summary" => summary = val,
                     "" => {}
-                    other => extra.push((other.to_string(), val)),
+                    _ => extra.push((key.to_string(), val)),
                 }
             }
         }
@@ -106,31 +106,32 @@ impl Document {
     }
 }
 
-fn split_frontmatter(raw: &str) -> (&str, &str) {
-    let trimmed = raw.trim_start_matches('\u{feff}');
-    let Some(rest) = trimmed.strip_prefix("---") else {
-        return ("", trimmed);
-    };
-    let Some(rest) = rest
-        .strip_prefix("\r\n")
-        .or_else(|| rest.strip_prefix('\n'))
-    else {
-        return ("", trimmed);
-    };
-    if let Some(end) = rest.find("\n---") {
-        let fm = &rest[..end];
-        let after = &rest[end + 4..];
-        let body = after
-            .strip_prefix("\r\n")
-            .or_else(|| after.strip_prefix('\n'))
-            .unwrap_or(after);
-        (fm, body)
+fn is_heading_line(t: &str) -> Option<(usize, &str)> {
+    let hashes = t.bytes().take_while(|&b| b == b'#').count();
+    if (1..=6).contains(&hashes) && t.as_bytes().get(hashes) == Some(&b' ') {
+        Some((hashes, t[hashes + 1..].trim()))
     } else {
-        ("", trimmed)
+        None
     }
 }
 
-fn split_raw_blocks(body: &str) -> Vec<String> {
+fn parse_image_line(t: &str) -> Option<(String, String)> {
+    let trimmed = t.trim();
+    let rest = trimmed.strip_prefix("![")?.strip_suffix(')')?;
+    let (cap, src) = rest.split_once("](")?;
+    if cap.contains(']') {
+        return None;
+    }
+    Some((cap.trim().to_string(), src.trim().to_string()))
+}
+
+fn starts_valid_table(lines: &[&str], i: usize) -> bool {
+    i + 1 < lines.len()
+        && lines[i].trim().contains('|')
+        && nimbus::markdown::parse_table_lines(&lines[i..i + 2]).is_some()
+}
+
+pub fn split_raw_blocks(body: &str) -> Vec<String> {
     let lines: Vec<&str> = body.lines().collect();
     let mut blocks = Vec::new();
     let mut i = 0;
@@ -177,10 +178,7 @@ fn split_raw_blocks(body: &str) -> Vec<String> {
             continue;
         }
 
-        if i + 1 < lines.len()
-            && trimmed.contains('|')
-            && nimbus::markdown::is_table_separator(lines[i + 1])
-        {
+        if starts_valid_table(&lines, i) {
             let mut buf = vec![lines[i], lines[i + 1]];
             i += 2;
             while i < lines.len() {
@@ -195,12 +193,19 @@ fn split_raw_blocks(body: &str) -> Vec<String> {
             continue;
         }
 
-        if trimmed.starts_with('#')
-            || trimmed.starts_with('>')
-            || (trimmed.starts_with("![") && trimmed.ends_with(')'))
-        {
+        if is_heading_line(trimmed).is_some() || parse_image_line(trimmed).is_some() {
             blocks.push(lines[i].to_string());
             i += 1;
+            continue;
+        }
+
+        if trimmed.starts_with('>') {
+            let mut buf = Vec::new();
+            while i < lines.len() && lines[i].trim().starts_with('>') {
+                buf.push(lines[i]);
+                i += 1;
+            }
+            blocks.push(buf.join("\n"));
             continue;
         }
 
@@ -226,17 +231,19 @@ fn split_raw_blocks(body: &str) -> Vec<String> {
             if t.is_empty()
                 || t.starts_with("```")
                 || t.starts_with("$$")
-                || t.starts_with('#')
+                || is_heading_line(t).is_some()
                 || t.starts_with('>')
                 || is_ordered(t)
                 || is_unordered(t)
-                || (t.starts_with("![") && t.ends_with(')'))
-                || (i + 1 < lines.len()
-                    && t.contains('|')
-                    && nimbus::markdown::is_table_separator(lines[i + 1]))
+                || parse_image_line(t).is_some()
+                || starts_valid_table(&lines, i)
             {
                 break;
             }
+            buf.push(lines[i]);
+            i += 1;
+        }
+        if buf.is_empty() && i < lines.len() {
             buf.push(lines[i]);
             i += 1;
         }
@@ -343,23 +350,15 @@ pub fn parse_block(raw: &str) -> ParsedBlock {
         };
     }
 
-    if trimmed.starts_with('#') {
-        let level = trimmed.chars().take_while(|&c| c == '#').count().min(6);
-        let text = trimmed[level..].trim().to_string();
-        return ParsedBlock::Heading { level, text };
+    if let Some((level, text)) = is_heading_line(trimmed) {
+        return ParsedBlock::Heading {
+            level,
+            text: text.to_string(),
+        };
     }
 
-    if trimmed.starts_with("![") && trimmed.ends_with(')') {
-        if let Some((cap, src)) = trimmed
-            .strip_prefix("![")
-            .and_then(|r| r.strip_suffix(')'))
-            .and_then(|r| r.split_once("]("))
-        {
-            return ParsedBlock::Figure {
-                caption: cap.trim().to_string(),
-                src: src.trim().to_string(),
-            };
-        }
+    if let Some((caption, src)) = parse_image_line(trimmed) {
+        return ParsedBlock::Figure { caption, src };
     }
 
     if trimmed.starts_with('>') {
@@ -478,7 +477,15 @@ fn parse_inline_highlights(
     let mut i = 0;
 
     while i < bytes.len() {
-        if i + 1 < bytes.len() && &input[i..i + 2] == "==" {
+        if bytes[i] == b'`' {
+            if let Some(rel_end) = input[i + 1..].find('`') {
+                let code = &input[i + 1..i + 1 + rel_end];
+                out.push_str(code);
+                i = i + 1 + rel_end + 1;
+                continue;
+            }
+        }
+        if input[i..].starts_with("==") {
             if let Some(rel_end) = input[i + 2..].find("==") {
                 let term = &input[i + 2..i + 2 + rel_end];
                 let start = out.len();
@@ -491,19 +498,13 @@ fn parse_inline_highlights(
                 );
                 i = i + 2 + rel_end + 2;
 
-                if input[i..].starts_with("[[") {
-                    if let Some(close) = input[i + 2..].find("]]") {
-                        let inner = &input[i + 2..i + 2 + close];
-                        if let Some((side, rest)) = inner.split_once(']') {
-                            let note = rest.trim().trim_start_matches('[').trim();
-                            if side.trim().eq_ignore_ascii_case("left") {
-                                left_notes.push(note.to_string());
-                            } else {
-                                right_notes.push(note.to_string());
-                            }
-                        }
-                        i = i + 2 + close + 2;
+                if let Some((is_left, note, consumed)) = parse_attached_sidenote_str(&input[i..]) {
+                    if is_left {
+                        left_notes.push(note);
+                    } else {
+                        right_notes.push(note);
                     }
+                    i += consumed;
                 }
                 continue;
             }
@@ -552,6 +553,66 @@ fn parse_inline_highlights(
     }
 }
 
+/// Parses `[[right] [note text]]` or `[[left][note text]]` at the start of `s`.
+fn parse_attached_sidenote_str(s: &str) -> Option<(bool, String, usize)> {
+    let after_open = s.strip_prefix("[[")?;
+    let side_end = after_open.find(']')?;
+    let side_str = after_open[..side_end].trim();
+    let is_left = if side_str.eq_ignore_ascii_case("left") {
+        true
+    } else if side_str.eq_ignore_ascii_case("right") {
+        false
+    } else {
+        return None;
+    };
+
+    let mut idx = 2 + side_end + 1;
+    while idx < s.len() {
+        let ch = s[idx..].chars().next()?;
+        if !ch.is_whitespace() {
+            break;
+        }
+        idx += ch.len_utf8();
+    }
+    if !s[idx..].starts_with('[') {
+        return None;
+    }
+    idx += 1;
+
+    let note_start = idx;
+    let mut depth = 1usize;
+    while idx < s.len() && depth > 0 {
+        let ch = s[idx..].chars().next()?;
+        match ch {
+            '[' => depth += 1,
+            ']' => depth -= 1,
+            _ => {}
+        }
+        if depth > 0 {
+            idx += ch.len_utf8();
+        }
+    }
+    if depth != 0 {
+        return None;
+    }
+    let note_end = idx;
+    idx += 1;
+
+    while idx < s.len() {
+        let ch = s[idx..].chars().next()?;
+        if !ch.is_whitespace() {
+            break;
+        }
+        idx += ch.len_utf8();
+    }
+    if !s[idx..].starts_with(']') {
+        return None;
+    }
+    idx += 1;
+
+    Some((is_left, s[note_start..note_end].trim().to_string(), idx))
+}
+
 /// The wiki link `s` starts with, if it starts with one.
 fn wikilink_prefix(s: &str) -> Option<nimbus::wikilinks::WikiLink> {
     let close = s.find("]]")?;
@@ -582,4 +643,80 @@ fn find_inline_math_end_bytes(input: &str, start: usize) -> Option<usize> {
         idx += 1;
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inline_utf8_chars_do_not_panic() {
+        let s = "Em dash — arrow → quotes “hello” rocket 🚀 and ==term==!";
+        match parse_block(s) {
+            ParsedBlock::Paragraph { text, spans, .. } => {
+                assert!(text.contains("🚀"));
+                assert_eq!(spans.len(), 1);
+            }
+            _ => panic!("expected paragraph"),
+        }
+        match parse_block("- Item with — dash and 🚀 emoji") {
+            ParsedBlock::List { items, .. } => {
+                assert_eq!(items.len(), 1);
+                assert!(items[0].text.contains("🚀"));
+            }
+            _ => panic!("expected list"),
+        }
+    }
+
+    #[test]
+    fn highlight_followed_by_wikilink_and_nested_sidenote() {
+        match parse_block("See ==term==[[WikiLink]] and ==bw==[[right] [rate [GB/s]]].") {
+            ParsedBlock::Paragraph {
+                text,
+                links,
+                right_notes,
+                ..
+            } => {
+                assert_eq!(text, "See termWikiLink and bw.");
+                assert_eq!(links.len(), 1);
+                assert_eq!(links[0].target, "WikiLink");
+                assert_eq!(right_notes, vec!["rate [GB/s]"]);
+            }
+            _ => panic!("expected paragraph"),
+        }
+    }
+
+    #[test]
+    fn inline_code_prevents_inner_syntax_parsing() {
+        match parse_block("Use `$x$` and `[[NotALink]]` safely.") {
+            ParsedBlock::Paragraph {
+                text,
+                inline_math,
+                links,
+                ..
+            } => {
+                assert_eq!(text, "Use $x$ and [[NotALink]] safely.");
+                assert!(inline_math.is_empty());
+                assert!(links.is_empty());
+            }
+            _ => panic!("expected paragraph"),
+        }
+    }
+
+    #[test]
+    fn split_raw_blocks_preserves_hr_and_empty_frontmatter() {
+        assert_eq!(split_raw_blocks("---\nhello\n---\nworld"), vec!["---\nhello\n---\nworld"]);
+        let doc = Document::parse("---\n---\nhello", "Fallback");
+        assert_eq!(doc.frontmatter.title, "Fallback");
+        assert_eq!(doc.blocks, vec!["hello"]);
+    }
+
+    #[test]
+    fn hashtag_is_paragraph_and_hash_space_is_heading() {
+        assert!(matches!(parse_block("#hashtag"), ParsedBlock::Paragraph { .. }));
+        assert!(matches!(
+            parse_block("# Heading"),
+            ParsedBlock::Heading { level: 1, .. }
+        ));
+    }
 }

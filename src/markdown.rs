@@ -92,7 +92,7 @@ pub fn parse_post(path: &Path) -> Result<Post, Box<dyn std::error::Error>> {
         if let Some((key, val)) = line.split_once(':') {
             let key = key.trim();
             let val = val.trim().trim_matches('"').trim_matches('\'');
-            match key {
+            match key.to_ascii_lowercase().as_str() {
                 "title" => title = val.to_string(),
                 "date" => date = val.to_string(),
                 "summary" => summary = val.to_string(),
@@ -180,10 +180,14 @@ pub fn slugify(input: &str) -> String {
 }
 
 pub fn render_blocks(blocks: &[Block]) -> String {
+    render_blocks_with_links(blocks, None)
+}
+
+pub fn render_blocks_with_links(blocks: &[Block], targets: Option<&LinkTargets>) -> String {
     let mut note_counter = 0usize;
     blocks
         .iter()
-        .map(|b| render_block(b, &mut note_counter))
+        .map(|b| render_block(b, &mut note_counter, targets))
         .collect::<Vec<_>>()
         .join("\n\n")
 }
@@ -218,16 +222,41 @@ pub fn escape_html(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn split_frontmatter(raw: &str) -> (&str, &str) {
-    let trimmed = raw.trim_start();
-    if let Some(rest) = trimmed.strip_prefix("---") {
-        if let Some(end) = rest.find("\n---") {
-            let fm = &rest[..end];
-            let body = &rest[end + 4..];
-            return (fm.trim(), body.trim());
+pub fn split_frontmatter(raw: &str) -> (&str, &str) {
+    let stripped = raw.trim_start_matches('\u{feff}');
+    let Some(after_open) = stripped.strip_prefix("---") else {
+        return ("", stripped);
+    };
+    let Some(rest) = after_open
+        .strip_prefix("\r\n")
+        .or_else(|| after_open.strip_prefix('\n'))
+    else {
+        return ("", stripped);
+    };
+
+    let mut offset = 0usize;
+    while offset <= rest.len() {
+        let line_end_rel = rest[offset..].find('\n');
+        let (line, next_offset) = match line_end_rel {
+            Some(rel) => (&rest[offset..offset + rel], offset + rel + 1),
+            None => (&rest[offset..], rest.len() + 1),
+        };
+        if line.trim_end_matches('\r').trim() == "---" {
+            let fm = rest[..offset].trim_end_matches(['\r', '\n']);
+            let body = if next_offset <= rest.len() {
+                &rest[next_offset..]
+            } else {
+                ""
+            };
+            return (fm, body);
         }
+        if next_offset > rest.len() {
+            break;
+        }
+        offset = next_offset;
     }
-    ("", raw)
+
+    ("", stripped)
 }
 
 fn parse_blocks(body: &str) -> Vec<Block> {
@@ -295,7 +324,7 @@ fn parse_blocks(body: &str) -> Vec<Block> {
         }
 
         // GFM Markdown table: header row + separator row (| --- | :---: |) + body rows
-        if i + 1 < lines.len() && trimmed.contains('|') && is_table_separator(lines[i + 1]) {
+        if starts_valid_table(&lines, i) {
             let start = i;
             i += 2;
             while i < lines.len() {
@@ -350,12 +379,10 @@ fn parse_blocks(body: &str) -> Vec<Block> {
         }
 
         // Standalone image figure: ![caption](src)
-        if trimmed.starts_with("![") && trimmed.ends_with(')') {
-            if let Some((caption, src)) = parse_image(trimmed) {
-                blocks.push(Block::Figure { caption, src });
-                i += 1;
-                continue;
-            }
+        if let Some((caption, src)) = parse_image(trimmed) {
+            blocks.push(Block::Figure { caption, src });
+            i += 1;
+            continue;
         }
 
         // Sidenote or note: > [left] ..., > [right] ..., > [note] ...
@@ -445,12 +472,16 @@ fn parse_blocks(body: &str) -> Vec<Block> {
                 || t.starts_with("- ")
                 || t.starts_with("* ")
                 || is_ordered_item(t)
-                || (t.starts_with("![") && t.ends_with(')'))
-                || (i + 1 < lines.len() && t.contains('|') && is_table_separator(lines[i + 1]))
+                || parse_image(t).is_some()
+                || starts_valid_table(&lines, i)
             {
                 break;
             }
             para_lines.push(t);
+            i += 1;
+        }
+        if para_lines.is_empty() && i < lines.len() {
+            para_lines.push(lines[i].trim());
             i += 1;
         }
         blocks.push(Block::Paragraph {
@@ -489,10 +520,22 @@ fn attach_sidenote(blocks: &mut Vec<Block>, sidenote: Sidenote) {
 }
 
 fn parse_image(line: &str) -> Option<(String, String)> {
-    let rest = line.strip_prefix("![")?;
-    let (caption, after) = rest.split_once("](")?;
-    let src = after.strip_suffix(')')?;
+    let trimmed = line.trim();
+    let rest = trimmed.strip_prefix("![")?.strip_suffix(')')?;
+    let (caption, src) = rest.split_once("](")?;
+    if caption.contains(']') {
+        return None;
+    }
     Some((caption.trim().to_string(), src.trim().to_string()))
+}
+
+fn starts_valid_table(lines: &[&str], i: usize) -> bool {
+    if i + 1 >= lines.len() || !lines[i].trim().contains('|') || !is_table_separator(lines[i + 1]) {
+        return false;
+    }
+    let headers = split_table_cells(lines[i]);
+    let sep_cells = split_table_cells(lines[i + 1]);
+    !headers.is_empty() && headers.len() == sep_cells.len()
 }
 
 fn is_ordered_item(s: &str) -> bool {
@@ -521,11 +564,11 @@ fn resolve_post_asset_path(src: &str) -> String {
     }
 }
 
-fn render_inline(input: &str) -> String {
+pub fn render_inline_with_targets(input: &str, targets: Option<&LinkTargets>) -> String {
     let mut left = Vec::new();
     let mut right = Vec::new();
     let mut counter = 0usize;
-    render_inline_with_notes(input, &mut left, &mut right, &mut counter)
+    render_inline_with_notes(input, &mut left, &mut right, &mut counter, targets)
 }
 
 fn render_inline_with_notes(
@@ -533,6 +576,7 @@ fn render_inline_with_notes(
     left_notes: &mut Vec<MarginNote>,
     right_notes: &mut Vec<MarginNote>,
     note_counter: &mut usize,
+    targets: Option<&LinkTargets>,
 ) -> String {
     let chars: Vec<char> = input.chars().collect();
     let mut out = String::new();
@@ -576,7 +620,7 @@ fn render_inline_with_notes(
                         Side::Left => "left",
                         Side::Right => "right",
                     };
-                    let note_html = render_inline(&note);
+                    let note_html = render_inline_with_targets(&note, targets);
                     out.push_str(&format!(
                         "<span data-note-id=\"{note_id}\" data-note-side=\"{side_attr}\" role=\"button\" tabindex=\"0\" onclick=\"toggleNote(this)\" onkeydown=\"if(event.key==='Enter'||event.key===' '){{event.preventDefault();toggleNote(this)}}\" class=\"text-[#a64b55] underline decoration-[#d8a3a8] underline-offset-4 cursor-pointer lg:cursor-default\">"
                     ));
@@ -640,7 +684,7 @@ fn render_inline_with_notes(
                     .into_iter()
                     .find(|l| l.range.start == 0 && l.range.end == raw.len())
                 {
-                    match resolve_wikilink(&link.target) {
+                    match resolve_wikilink(&link.target, targets) {
                         Some(slug) => {
                             out.push_str("<a href=\"./");
                             out.push_str(&escape_html(&slug));
@@ -700,27 +744,14 @@ pub struct LinkTargets {
     pub slugs: Vec<Option<String>>,
 }
 
-thread_local! {
-    static LINK_TARGETS: std::cell::RefCell<Option<LinkTargets>> = const { std::cell::RefCell::new(None) };
-}
-
-/// Runs `f` with `targets` deciding how wiki links render, as a site build does. Outside it,
-/// every wiki link becomes a link to the slug of its target.
-pub fn with_link_targets<R>(targets: LinkTargets, f: impl FnOnce() -> R) -> R {
-    LINK_TARGETS.with(|t| *t.borrow_mut() = Some(targets));
-    let out = f();
-    LINK_TARGETS.with(|t| *t.borrow_mut() = None);
-    out
-}
-
-fn resolve_wikilink(target: &str) -> Option<String> {
-    LINK_TARGETS.with(|t| match &*t.borrow() {
+fn resolve_wikilink(target: &str, targets: Option<&LinkTargets>) -> Option<String> {
+    match targets {
         Some(targets) => targets
             .resolver
             .resolve(target)
             .and_then(|idx| targets.slugs.get(idx).cloned().flatten()),
         None => Some(slugify(target)),
-    })
+    }
 }
 
 fn find_char(chars: &[char], start: usize, target: char) -> Option<usize> {
@@ -1072,7 +1103,11 @@ fn lang_icon_html(lang: &str) -> String {
     }
 }
 
-fn render_margin_notes(side: Side, notes: &[MarginNote]) -> String {
+fn render_margin_notes(
+    side: Side,
+    notes: &[MarginNote],
+    targets: Option<&LinkTargets>,
+) -> String {
     if notes.is_empty() {
         return String::new();
     }
@@ -1083,7 +1118,10 @@ fn render_margin_notes(side: Side, notes: &[MarginNote]) -> String {
                 Some(id) => format!(" data-note-for=\"{}\"", id),
                 None => String::new(),
             };
-            format!("        <p{attr}>{}</p>", render_inline(&n.text))
+            format!(
+                "        <p{attr}>{}</p>",
+                render_inline_with_targets(&n.text, targets)
+            )
         })
         .collect::<Vec<_>>()
         .join("\n");
@@ -1102,7 +1140,11 @@ fn render_margin_notes(side: Side, notes: &[MarginNote]) -> String {
     }
 }
 
-fn render_block(block: &Block, note_counter: &mut usize) -> String {
+fn render_block(
+    block: &Block,
+    note_counter: &mut usize,
+    targets: Option<&LinkTargets>,
+) -> String {
     match block {
         Block::Heading { level, text } => {
             let (tag, size_cls) = match level {
@@ -1111,7 +1153,7 @@ fn render_block(block: &Block, note_counter: &mut usize) -> String {
                 3 => ("h3", "heading-3"),
                 _ => ("h4", "heading-4"),
             };
-            let rendered = render_inline(text);
+            let rendered = render_inline_with_targets(text, targets);
             format!(
                 r#"    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-6 mt-10">
       <{tag} class="lg:col-start-3 lg:col-span-3 {size_cls} tracking-tight text-neutral-950">{rendered}</{tag}>
@@ -1125,14 +1167,15 @@ fn render_block(block: &Block, note_counter: &mut usize) -> String {
         } => {
             let mut left = left_notes.clone();
             let mut right = right_notes.clone();
-            let rendered = render_inline_with_notes(text, &mut left, &mut right, note_counter);
+            let rendered =
+                render_inline_with_notes(text, &mut left, &mut right, note_counter, targets);
             let indent = if !left.is_empty() || !right.is_empty() {
                 " indent-4"
             } else {
                 ""
             };
-            let left_aside = render_margin_notes(Side::Left, &left);
-            let right_aside = render_margin_notes(Side::Right, &right);
+            let left_aside = render_margin_notes(Side::Left, &left, targets);
+            let right_aside = render_margin_notes(Side::Right, &right, targets);
             format!(
                 r#"    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-14 items-start">
       <p data-note-host class="lg:col-start-3 lg:col-span-3 lg:row-start-1 text-[13.5px] leading-[1.7] text-neutral-800{indent}">
@@ -1144,9 +1187,9 @@ fn render_block(block: &Block, note_counter: &mut usize) -> String {
             )
         }
         Block::Figure { caption, src } => {
-            let resolved_src = resolve_post_asset_path(src);
+            let resolved_src = escape_html(&resolve_post_asset_path(src));
             let alt = escape_html(caption);
-            let cap_html = render_inline(caption);
+            let cap_html = render_inline_with_targets(caption, targets);
             format!(
                 r#"    <figure class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-10 items-end">
       <div class="lg:col-start-3 lg:col-span-3 lg:row-start-1">
@@ -1173,13 +1216,19 @@ fn render_block(block: &Block, note_counter: &mut usize) -> String {
                 .map(|item| {
                     format!(
                         "        <li>{}</li>",
-                        render_inline_with_notes(item, &mut left, &mut right, note_counter)
+                        render_inline_with_notes(
+                            item,
+                            &mut left,
+                            &mut right,
+                            note_counter,
+                            targets
+                        )
                     )
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
-            let left_aside = render_margin_notes(Side::Left, &left);
-            let right_aside = render_margin_notes(Side::Right, &right);
+            let left_aside = render_margin_notes(Side::Left, &left, targets);
+            let right_aside = render_margin_notes(Side::Right, &right, targets);
             format!(
                 r#"    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-8 items-start">
       <{tag} data-note-host class="lg:col-start-3 lg:col-span-3 lg:row-start-1 mx-auto w-fit {list_style} list-inside space-y-1 text-[13.5px] leading-relaxed text-neutral-800">
@@ -1239,7 +1288,7 @@ fn render_block(block: &Block, note_counter: &mut usize) -> String {
                     format!(
                         r#"<th class="px-3.5 py-2.5 font-semibold text-neutral-900 border-b border-neutral-300 {}">{}</th>"#,
                         align_cls(i),
-                        render_inline(h)
+                        render_inline_with_targets(h, targets)
                     )
                 })
                 .collect::<Vec<_>>()
@@ -1254,7 +1303,7 @@ fn render_block(block: &Block, note_counter: &mut usize) -> String {
                             format!(
                                 r#"<td class="px-3.5 py-2 text-neutral-800 border-b border-neutral-200/80 {}">{}</td>"#,
                                 align_cls(i),
-                                render_inline(cell)
+                                render_inline_with_targets(cell, targets)
                             )
                         })
                         .collect::<Vec<_>>()
@@ -1281,7 +1330,7 @@ fn render_block(block: &Block, note_counter: &mut usize) -> String {
             )
         }
         Block::Note { text } => {
-            let rendered = render_inline(text);
+            let rendered = render_inline_with_targets(text, targets);
             format!(
                 r#"    <div class="grid grid-cols-1 lg:grid-cols-7 lg:gap-x-8 mb-10">
       <p class="lg:col-start-3 lg:col-span-3 text-[12.5px] leading-relaxed text-neutral-500">
@@ -1307,6 +1356,7 @@ mod tests {
             &mut left,
             &mut right,
             &mut counter,
+            None,
         );
         assert!(html.contains(">memory bandwidth</span>"));
         assert!(html.contains(">scale</span>"));
@@ -1357,7 +1407,10 @@ mod tests {
 
     #[test]
     fn renders_wikilinks_with_and_without_label() {
-        let html = render_inline("See [[Second Note]] and [[Attention in MLX|MLX post]].");
+        let html = render_inline_with_targets(
+            "See [[Second Note]] and [[Attention in MLX|MLX post]].",
+            None,
+        );
         assert!(html.contains(r#"<a href="./second-note.html""#));
         assert!(html.contains(">Second Note</a>"));
         assert!(html.contains(r#"<a href="./attention-in-mlx.html""#));
@@ -1393,14 +1446,53 @@ mod tests {
             resolver: LinkResolver::new(&notes),
             slugs: vec![Some("public-post-2".into()), None],
         };
-        let html = with_link_targets(targets, || {
-            render_inline("[[Public Post]], [[Secret Plan|the plan]] and [[Nowhere]].")
-        });
+        let html = render_inline_with_targets(
+            "[[Public Post]], [[Secret Plan|the plan]] and [[Nowhere]].",
+            Some(&targets),
+        );
         assert!(html.contains(r#"<a href="./public-post-2.html""#));
         assert!(html.contains(">Public Post</a>"));
         assert!(html.contains("the plan and Nowhere."));
         assert!(!html.contains("secret"));
         // Outside a build, links keep the slug fallback.
-        assert!(render_inline("[[Secret Plan]]").contains(r#"href="./secret-plan.html""#));
+        assert!(render_inline_with_targets("[[Secret Plan]]", None).contains(r#"href="./secret-plan.html""#));
+    }
+
+    #[test]
+    fn split_frontmatter_handles_edge_cases() {
+        assert_eq!(split_frontmatter("---\n---\nbody"), ("", "body"));
+        assert_eq!(
+            split_frontmatter("---\ntitle: A\n----\n--- text\n---\nbody"),
+            ("title: A\n----\n--- text", "body")
+        );
+        assert_eq!(
+            split_frontmatter("\u{feff}---\r\ntitle: BOM\r\n---\r\nbody"),
+            ("title: BOM", "body")
+        );
+        assert_eq!(split_frontmatter("---\nunclosed"), ("", "---\nunclosed"));
+    }
+
+    #[test]
+    fn parse_blocks_handles_malformed_image_and_mismatched_table_without_looping() {
+        let blocks = parse_blocks("![note] (not an image)\n\n| A | B |\n| --- | --- | --- |\n| 1 | 2 |");
+        assert_eq!(blocks.len(), 2);
+        match &blocks[0] {
+            Block::Paragraph { text, .. } => assert_eq!(text, "![note] (not an image)"),
+            _ => panic!("expected paragraph for malformed image"),
+        }
+        match &blocks[1] {
+            Block::Paragraph { text, .. } => assert!(text.contains("| A | B |")),
+            _ => panic!("expected paragraph for mismatched table"),
+        }
+    }
+
+    #[test]
+    fn figure_src_is_html_escaped() {
+        let blocks = vec![Block::Figure {
+            caption: "cap".into(),
+            src: "images/a\"onerror=\"alert(1).png".into(),
+        }];
+        let html = render_blocks(&blocks);
+        assert!(html.contains(r#"src="../images/a&quot;onerror=&quot;alert(1).png""#));
     }
 }

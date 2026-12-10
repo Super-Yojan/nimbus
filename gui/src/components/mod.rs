@@ -1,6 +1,5 @@
 pub mod command_palette;
 pub mod editor;
-pub mod editor_wiki;
 pub mod home;
 pub mod list;
 pub mod onboarding;

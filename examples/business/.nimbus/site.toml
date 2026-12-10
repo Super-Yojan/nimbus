@@ -3,5 +3,5 @@ author = "Northstar Design & Engineering"
 tagline = "We help product teams ship calm, fast web applications and design systems that last."
 template = "business"
 content_dir = "content"
-out_dir = "../../site/demos/business"
+out_dir = "../../../site/demos/business"
 static_dirs = []

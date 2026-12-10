@@ -82,7 +82,25 @@ impl SidebarState {
     }
 
     pub fn expand_path(&mut self, dir: &Path) {
-        self.expanded.insert(dir.to_path_buf());
+        for anc in dir.ancestors() {
+            self.expanded.insert(anc.to_path_buf());
+            if anc == self.root_dir {
+                break;
+            }
+        }
+    }
+
+    pub fn remap_expanded_prefix(&mut self, old: &Path, new: &Path) {
+        let updated: HashSet<PathBuf> = self
+            .expanded
+            .drain()
+            .map(|p| match p.strip_prefix(old) {
+                Ok(rel) if rel.as_os_str().is_empty() => new.to_path_buf(),
+                Ok(rel) => new.join(rel),
+                Err(_) => p,
+            })
+            .collect();
+        self.expanded = updated;
     }
 
     pub fn active_dir(&self) -> PathBuf {
@@ -221,7 +239,7 @@ pub fn sidebar<S, FState, FSelect, FNew, FOpen>(
 where
     S: 'static,
     FState: Fn(&mut S) -> &mut SidebarState + Clone + 'static,
-    FSelect: Fn(&mut S, PathBuf) + Clone + 'static,
+    FSelect: Fn(&mut S, PathBuf, &mut Tx) + Clone + 'static,
     FNew: Fn(&mut S, &mut Tx) + 'static,
     FOpen: Fn(&mut S, &mut Tx) + 'static,
 {
@@ -257,9 +275,9 @@ where
         &list_items,
         empty_msg,
         image_cache,
-        move |s: &mut S, i, _tx| {
+        move |s: &mut S, i, tx| {
             if let Some(path) = state_mut(s).activate_entry(i) {
-                on_select_file(s, path);
+                on_select_file(s, path, tx);
             }
         },
     );

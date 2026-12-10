@@ -10,8 +10,9 @@ use crate::components::onboarding::OnboardingState;
 use crate::components::prompt_modal::{PromptKind, PromptState};
 use crate::components::sidebar::SidebarState;
 use crate::workspace::{
-    build_site, create_folder, create_note, delete_entry, init_nimbus_workspace_with_options,
-    publish_site, register_project, rename_entry, save_last_workspace,
+    build_site, create_folder, create_note, delete_entry, find_workspace_root,
+    init_nimbus_workspace_with_options, publish_site, register_project, rename_entry,
+    save_last_workspace,
 };
 
 pub struct AppState {
@@ -31,7 +32,9 @@ impl AppState {
     pub fn new_with_file(initial_file: Option<PathBuf>) -> Self {
         let mut sidebar = SidebarState::new();
         if let Some(ref file) = initial_file {
-            if let Some(parent) = file.parent() {
+            if let Some(root) = find_workspace_root(file) {
+                sidebar.set_root_dir(root);
+            } else if let Some(parent) = file.parent() {
                 sidebar.set_root_dir(parent.to_path_buf());
                 sidebar.is_nimbus = true;
             }
@@ -46,7 +49,11 @@ impl AppState {
             editor.refresh_notes();
         }
         if let Some(file) = initial_file {
+            if let Some(parent) = file.parent() {
+                sidebar.expand_path(parent);
+            }
             sidebar.selected = Some(file.clone());
+            sidebar.rebuild_tree();
             editor.open_file(file);
         }
         Self {
@@ -233,14 +240,38 @@ impl AppState {
             },
             PromptKind::Rename { target } => {
                 self.editor.commit_and_save();
-                let was_open = self.editor.path.as_ref() == Some(&target);
+                let was_open_exact = self.editor.path.as_ref() == Some(&target);
+                let open_inside = self
+                    .editor
+                    .path
+                    .as_ref()
+                    .and_then(|p| p.strip_prefix(&target).ok().map(|rel| rel.to_path_buf()));
                 match rename_entry(&target, &value) {
                     Ok(new_path) => {
-                        if was_open {
+                        self.sidebar.remap_expanded_prefix(&target, &new_path);
+                        if let Some(sel) = self.sidebar.selected.clone() {
+                            if let Ok(rel) = sel.strip_prefix(&target) {
+                                self.sidebar.selected = Some(if rel.as_os_str().is_empty() {
+                                    new_path.clone()
+                                } else {
+                                    new_path.join(rel)
+                                });
+                            }
+                        }
+                        if let Some(sel_dir) = self.sidebar.selected_dir.clone() {
+                            if let Ok(rel) = sel_dir.strip_prefix(&target) {
+                                self.sidebar.selected_dir = Some(if rel.as_os_str().is_empty() {
+                                    new_path.clone()
+                                } else {
+                                    new_path.join(rel)
+                                });
+                            }
+                        }
+                        if was_open_exact {
                             self.sidebar.selected = Some(new_path.clone());
                             self.editor.open_file(new_path);
-                        } else if self.sidebar.selected_dir.as_ref() == Some(&target) {
-                            self.sidebar.selected_dir = Some(new_path);
+                        } else if let Some(rel) = open_inside {
+                            self.editor.path = Some(new_path.join(rel));
                         }
                         self.sidebar.rebuild_tree();
                         self.editor.refresh_notes();

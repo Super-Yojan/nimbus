@@ -5,13 +5,15 @@
 use std::path::PathBuf;
 
 use nimbus::wikilinks::{WikiLink, open_wikilink_query, wikilink_at};
-use rune::{Key, KeyEvent, TextEdit, Tx};
+use rune::{El, Key, KeyEvent, Link, LinkPaint, Span, TextEdit, Tx};
 
-use crate::components::editor::{EditorState, EditorStyle};
-use crate::wiki::{Completion, NoteEntry, NoteIndex, Preview, PreviewAnchor};
+use super::state::{floor_char_boundary, set_caret};
+use super::{EditorCommand, EditorState, EditorStyle};
+use crate::document::InlineLink;
+use crate::theme;
+use crate::wiki::{Completion, LinkState, LinkView, NoteEntry, NoteIndex, Preview, PreviewAnchor};
 use crate::workspace::create_note_for_link;
 
-/// What a key did to the wiki-link UI.
 pub enum WikiKey {
     /// Not ours: let the editor and vim have it.
     Pass,
@@ -216,6 +218,11 @@ impl EditorState {
             return WikiKey::Pass;
         }
 
+        if self.completion.is_some() && ev.key == Key::Escape {
+            self.completion = None;
+            return WikiKey::Handled;
+        }
+
         if self.completion.is_some() && !self.completion_matches().is_empty() {
             let ctrl_char = |c: &str, raw: &str| {
                 ev.mods.ctrl && matches!(&ev.key, Key::Text(s) if s == c || s == raw)
@@ -285,4 +292,140 @@ impl EditorState {
         }
         WikiKey::Pass
     }
+}
+
+/// Wiki links inside a raw Markdown field: coloured by whether their note is published,
+/// private or missing; hovering previews the note; Cmd-click opens it, while a plain click
+/// still just places the caret. Link ids are `"<byte start>:<target>"`.
+pub(super) fn attach_field_wiki_links<S, FState, FCmd>(
+    mut field: El,
+    text_now: &str,
+    state: &EditorState,
+    state_mut: &FState,
+    on_command: &FCmd,
+) -> El
+where
+    S: 'static,
+    FState: Fn(&mut S) -> &mut EditorState + Clone + 'static,
+    FCmd: Fn(&mut S, EditorCommand, &mut Tx) + Clone + 'static,
+{
+    let links = nimbus::wikilinks::find_wikilinks(text_now);
+    if links.is_empty() {
+        return field;
+    }
+    let spans: Vec<Span> = links
+        .iter()
+        .map(|l| {
+            let (fg, line) = wiki_link_colors(state.link_view().state(&l.target));
+            Span::new(l.range.start, l.range.end).color(fg).underline(line)
+        })
+        .collect();
+    field = field.spans(spans);
+    for l in &links {
+        field = field.link(Link::new(
+            l.range.clone(),
+            format!("{}:{}", l.range.start, l.target),
+        ));
+    }
+    let s_open = state_mut.clone();
+    let s_hover = state_mut.clone();
+    let on_open = on_command.clone();
+    field
+        .link_menu(false)
+        .on_link(move |s: &mut S, id: &str, tx: &mut Tx| {
+            let Some((start, target)) = split_link_id(id) else {
+                return;
+            };
+            if tx.mods().cmd {
+                let cmd = match s_open(s).note_for_target_or_create(target) {
+                    Ok(path) => EditorCommand::OpenNote(path),
+                    Err(err) => EditorCommand::Notify(format!("Could not create note: {err}")),
+                };
+                on_open(s, cmd, tx);
+                return;
+            }
+            // A plain click edits: put the caret just inside the brackets.
+            let e = s_open(s);
+            let edit = match e.style {
+                EditorStyle::Continuous => &mut e.body_edit,
+                EditorStyle::Blocks => &mut e.block_edit,
+            };
+            let pos = floor_char_boundary(&edit.text, (start + 2).min(edit.text.len()));
+            set_caret(edit, pos);
+            match e.style {
+                EditorStyle::Continuous => e.on_continuous_selection_change(),
+                EditorStyle::Blocks => e.on_block_selection_change(),
+            }
+            if let Some(key) = e.active_field_key() {
+                tx.focus(key, false);
+            }
+        })
+        .on_link_hover(move |s: &mut S, id, rect, _| {
+            let target = id.and_then(split_link_id).map(|(_, t)| t);
+            s_hover(s).hover_link(target, rect);
+        })
+}
+
+fn split_link_id(id: &str) -> Option<(usize, &str)> {
+    let (start, target) = id.split_once(':')?;
+    Some((start.parse().ok()?, target))
+}
+
+/// How a wiki link looks: live links read as links; links to private notes or to notes on
+/// other sites are muted (they publish as plain text); links to missing notes are faint.
+pub fn wiki_link_colors(state: LinkState) -> (rune::Color, rune::Color) {
+    match state {
+        LinkState::Live => (theme::LINK, theme::LINK_LINE),
+        LinkState::Private | LinkState::OtherSite => (theme::LINK_PRIVATE, theme::LINK_PRIVATE_LINE),
+        LinkState::Missing => (theme::FAINT, theme::LINK_MISSING_LINE),
+    }
+}
+
+pub(super) fn wiki_link_spans(links: &[InlineLink], shift: usize, view: LinkView<'_>) -> Vec<Span> {
+    links
+        .iter()
+        .map(|l| {
+            let (fg, line) = wiki_link_colors(view.state(&l.target));
+            Span::new(l.range.start + shift, l.range.end + shift)
+                .color(fg)
+                .underline(line)
+        })
+        .collect()
+}
+
+/// Makes rendered wiki links pressable (open the note) and hoverable (preview card).
+pub(super) fn attach_wiki_links<S, FState, FCmd>(
+    mut t: El,
+    links: &[InlineLink],
+    shift: usize,
+    state_mut: &FState,
+    on_command: &FCmd,
+) -> El
+where
+    S: 'static,
+    FState: Fn(&mut S) -> &mut EditorState + Clone + 'static,
+    FCmd: Fn(&mut S, EditorCommand, &mut Tx) + Clone + 'static,
+{
+    if links.is_empty() {
+        return t;
+    }
+    for l in links {
+        let link = Link::new(l.range.start + shift..l.range.end + shift, l.target.clone())
+            .hover(LinkPaint::new().bg(theme::LINK.alpha(0.08)));
+        t = t.link(link);
+    }
+    let s_open = state_mut.clone();
+    let s_hover = state_mut.clone();
+    let on_open = on_command.clone();
+    t.link_menu(false)
+        .on_link(move |s: &mut S, target: &str, tx: &mut Tx| {
+            let cmd = match s_open(s).note_for_target_or_create(target) {
+                Ok(path) => EditorCommand::OpenNote(path),
+                Err(err) => EditorCommand::Notify(format!("Could not create note: {err}")),
+            };
+            on_open(s, cmd, tx);
+        })
+        .on_link_hover(move |s: &mut S, target, rect, _| {
+            s_hover(s).hover_link(target, rect);
+        })
 }

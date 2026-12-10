@@ -176,18 +176,23 @@ where
             true
         })
         .on_submit(move |s: &mut S, tx: &mut Tx| {
-            let idx = state_for_submit(s).picked;
+            let idx = state_for_submit(s)
+                .picked
+                .min(actions_for_submit.len().saturating_sub(1));
             state_for_submit(s).close();
             if let Some(action) = actions_for_submit.get(idx) {
                 run_for_submit(s, action.clone(), tx);
             }
         });
 
-    let list_items: Vec<ListItem> = filtered
+    let start = picked.saturating_sub(8);
+    let visible = &filtered[start..(start + 9).min(count)];
+    let list_items: Vec<ListItem> = visible
         .iter()
-        .take(9)
         .enumerate()
-        .map(|(i, cmd)| ListItem::new(cmd.label.clone(), i == picked).with_hint(cmd.hint.clone()))
+        .map(|(i, cmd)| {
+            ListItem::new(cmd.label.clone(), i == picked - start).with_hint(cmd.hint.clone())
+        })
         .collect();
 
     let list_view = el().w_full().padding(6.0).child(list(
@@ -197,7 +202,7 @@ where
         None,
         move |s: &mut S, i, tx: &mut Tx| {
             state_for_select(s).close();
-            if let Some(action) = actions_for_select.get(i) {
+            if let Some(action) = actions_for_select.get(start + i) {
                 run_for_select(s, action.clone(), tx);
             }
         },

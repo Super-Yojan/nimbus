@@ -3,8 +3,7 @@ use std::path::PathBuf;
 use rune::{Key, KeyEvent, Tx};
 
 use crate::components::command_palette::{Command, PaletteMode};
-use crate::components::editor::EditorStyle;
-use crate::components::editor_wiki::WikiKey;
+use crate::components::editor::{EditorStyle, WikiKey};
 use crate::state::AppState;
 use crate::workspace::{install_cli_symlink, list_all_notes, load_projects};
 
@@ -290,6 +289,11 @@ pub fn on_key_capture(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         if s.palette.open {
             s.palette.close();
+            s.editor.focus_editor(tx);
+            return true;
+        }
+        if s.onboarding.active && s.sidebar.is_nimbus {
+            s.onboarding.active = false;
             s.editor.focus_editor(tx);
             return true;
         }

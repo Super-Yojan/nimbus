@@ -2,6 +2,7 @@
 title: Zero-Copy Buffers in Practice
 date: 2026-12-05
 summary: Keeping memory overhead flat with Arena allocators and slices.
+publish: true
 ---
 
 Modern static tooling benefits dramatically from ==zero-copy parsing==[[right] [Borrowing slices directly from the input buffer avoids intermediate heap allocations.]]. Instead of cloning strings for every token, a single contiguous buffer can back an entire syntax tree.

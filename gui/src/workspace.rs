@@ -1,11 +1,22 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub use nimbus::config::is_ignored_dir;
 
 pub const NIMBUS_DIR: &str = ".nimbus";
 
 pub fn is_nimbus_workspace(dir: &Path) -> bool {
     dir.join(NIMBUS_DIR).is_dir()
+}
+
+pub fn find_workspace_root(file: &Path) -> Option<PathBuf> {
+    let start = if file.is_dir() { file } else { file.parent()? };
+    start
+        .ancestors()
+        .find(|dir| is_nimbus_workspace(dir))
+        .map(Path::to_path_buf)
 }
 
 pub struct WorkspaceInitOptions {
@@ -42,24 +53,149 @@ pub fn init_nimbus_workspace_with_options(
     } else {
         opts.publish_branch.trim()
     };
+    let publish_repo = opts.publish_repo.trim();
 
-    let mut cfg = format!(
-        "title = \"{title}\"\nauthor = \"{author}\"\ntagline = \"\"\ntemplate = \"{template}\"\n"
-    );
-    if !opts.publish_repo.trim().is_empty() {
-        cfg.push_str(&format!(
-            "publish_repo = \"{}\"\npublish_branch = \"{branch}\"\n",
-            opts.publish_repo.trim()
-        ));
-    }
+    let cfg = if config_path.exists() {
+        let existing = fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
+        update_top_level_site_toml(&existing, title, author, template, publish_repo, branch)
+    } else {
+        let mut fresh = format!(
+            "title = \"{}\"\nauthor = \"{}\"\ntagline = \"\"\ntemplate = \"{}\"\n",
+            nimbus::config::toml_escape(title),
+            nimbus::config::toml_escape(author),
+            nimbus::config::toml_escape(template),
+        );
+        if !publish_repo.is_empty() {
+            fresh.push_str(&format!(
+                "publish_repo = \"{}\"\npublish_branch = \"{}\"\n",
+                nimbus::config::toml_escape(publish_repo),
+                nimbus::config::toml_escape(branch),
+            ));
+        }
+        fresh
+    };
 
     fs::write(&config_path, cfg).map_err(|e| e.to_string())?;
-    if opts.publish_repo.trim().is_empty() {
+    if publish_repo.is_empty() {
         nimbus::config::ensure_pages_workflow(dir, branch, ".nimbus/dist")
             .map_err(|e| e.to_string())?;
     }
     register_project(dir);
     Ok(())
+}
+
+fn update_top_level_site_toml(
+    existing: &str,
+    title: &str,
+    author: &str,
+    template: &str,
+    publish_repo: &str,
+    publish_branch: &str,
+) -> String {
+    let lines: Vec<&str> = existing.lines().collect();
+    let section_idx = lines
+        .iter()
+        .position(|l| l.trim().starts_with('['))
+        .unwrap_or(lines.len());
+    let header = &lines[..section_idx];
+    let tail = &lines[section_idx..];
+
+    let title_line = format!("title = \"{}\"", nimbus::config::toml_escape(title));
+    let author_line = format!("author = \"{}\"", nimbus::config::toml_escape(author));
+    let template_line = format!("template = \"{}\"", nimbus::config::toml_escape(template));
+    let repo_line = format!(
+        "publish_repo = \"{}\"",
+        nimbus::config::toml_escape(publish_repo)
+    );
+    let branch_line = format!(
+        "publish_branch = \"{}\"",
+        nimbus::config::toml_escape(publish_branch)
+    );
+
+    let (mut saw_title, mut saw_author, mut saw_template, mut saw_repo, mut saw_branch) =
+        (false, false, false, false, false);
+    let mut out_header: Vec<String> = Vec::new();
+
+    for &line in header {
+        let trimmed = line.trim();
+        if !trimmed.is_empty() && !trimmed.starts_with('#') {
+            if let Some((k, _)) = trimmed.split_once('=') {
+                match k.trim() {
+                    "title" => {
+                        out_header.push(title_line.clone());
+                        saw_title = true;
+                        continue;
+                    }
+                    "author" => {
+                        out_header.push(author_line.clone());
+                        saw_author = true;
+                        continue;
+                    }
+                    "template" => {
+                        out_header.push(template_line.clone());
+                        saw_template = true;
+                        continue;
+                    }
+                    "publish_repo" => {
+                        if !publish_repo.is_empty() {
+                            out_header.push(repo_line.clone());
+                            saw_repo = true;
+                        }
+                        continue;
+                    }
+                    "publish_branch" => {
+                        if !publish_repo.is_empty() || publish_branch != "main" {
+                            out_header.push(branch_line.clone());
+                            saw_branch = true;
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        out_header.push(line.to_string());
+    }
+
+    // Insert missing keys before trailing blank lines of the header so section spacing stays tidy.
+    let mut trailing_blanks = Vec::new();
+    while out_header.last().is_some_and(|l| l.trim().is_empty()) {
+        trailing_blanks.push(out_header.pop().unwrap());
+    }
+    if !saw_title {
+        out_header.push(title_line);
+    }
+    if !saw_author {
+        out_header.push(author_line);
+    }
+    if !saw_template {
+        out_header.push(template_line);
+    }
+    if !publish_repo.is_empty() {
+        if !saw_repo {
+            out_header.push(repo_line);
+        }
+        if !saw_branch {
+            out_header.push(branch_line);
+        }
+    }
+    if !tail.is_empty() && trailing_blanks.is_empty() {
+        out_header.push(String::new());
+    } else {
+        while let Some(b) = trailing_blanks.pop() {
+            out_header.push(b);
+        }
+    }
+
+    let mut out = out_header;
+    for &line in tail {
+        out.push(line.to_string());
+    }
+    let mut joined = out.join("\n");
+    if !joined.ends_with('\n') {
+        joined.push('\n');
+    }
+    joined
 }
 
 pub fn load_projects() -> Vec<PathBuf> {
@@ -105,7 +241,9 @@ pub fn register_project(dir: &Path) {
 }
 
 fn config_file_path(name: &str) -> Option<PathBuf> {
-    let home = std::env::var("HOME").ok()?;
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .ok()?;
     Some(PathBuf::from(home).join(".config").join("nimbus").join(name))
 }
 
@@ -169,14 +307,40 @@ pub fn save_continuous_mode(continuous: bool) {
     let _ = fs::write(path, if continuous { "continuous" } else { "blocks" });
 }
 
+fn utc_ymdhms_from_epoch(secs: u64) -> (i64, u32, u32, u32, u32, u32) {
+    let days = (secs / 86_400) as i64;
+    let rem = (secs % 86_400) as u32;
+    let hh = rem / 3600;
+    let mm = (rem % 3600) / 60;
+    let ss = rem % 60;
+
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    (y, m as u32, d as u32, hh, mm, ss)
+}
+
+fn format_utc_ymd(secs: u64) -> String {
+    let (y, m, d, _, _, _) = utc_ymdhms_from_epoch(secs);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn format_utc_stamp(secs: u64) -> String {
+    let (y, m, d, hh, mm, ss) = utc_ymdhms_from_epoch(secs);
+    format!("{y:04}{m:02}{d:02}-{hh:02}{mm:02}{ss:02}")
+}
+
 pub fn today_iso() -> String {
-    Command::new("date")
-        .arg("+%Y-%m-%d")
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_string())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| format_utc_ymd(d.as_secs()))
         .unwrap_or_default()
 }
 
@@ -515,10 +679,7 @@ fn publish_from_stage(
 
     let refspec = format!("HEAD:refs/heads/{branch}");
     if let Err(first_err) = run_git(stage, &["push", remote, &refspec]) {
-        if !(first_err.contains("fetch first")
-            || first_err.contains("non-fast-forward")
-            || first_err.contains("rejected"))
-        {
+        if !(first_err.contains("fetch first") || first_err.contains("non-fast-forward")) {
             return Err(first_err);
         }
         // Someone pushed meanwhile: put this build on top of their latest commit instead.
@@ -592,15 +753,10 @@ pub fn save_pasted_png(workspace_root: &Path, png_bytes: &[u8]) -> Result<String
     let images_dir = workspace_root.join(NIMBUS_DIR).join("images");
     fs::create_dir_all(&images_dir).map_err(|e| e.to_string())?;
 
-    let stamp = Command::new("date")
-        .arg("+%Y%m%d-%H%M%S")
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "image".to_string());
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| format_utc_stamp(d.as_secs()))
+        .unwrap_or_else(|_| "image".to_string());
 
     let mut filename = format!("pasted-{stamp}.png");
     let mut dest = images_dir.join(&filename);
@@ -649,10 +805,6 @@ pub fn import_image_file(workspace_root: &Path, src: &Path) -> Result<(String, S
     Ok((caption, format!("./images/{filename}")))
 }
 
-pub fn is_ignored_dir(name: &str) -> bool {
-    name.starts_with('.') || matches!(name, "dist" | "target" | "node_modules")
-}
-
 pub fn list_all_notes(root_dir: &Path) -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
     collect_all_notes(root_dir, root_dir, &mut out);
@@ -696,14 +848,7 @@ pub fn is_note_published(path: &Path) -> bool {
     let Ok(raw) = fs::read_to_string(path) else {
         return false;
     };
-    let trimmed = raw.trim_start();
-    let Some(rest) = trimmed.strip_prefix("---") else {
-        return false;
-    };
-    let Some(end) = rest.find("\n---") else {
-        return false;
-    };
-    let fm = &rest[..end];
+    let (fm, _) = nimbus::markdown::split_frontmatter(&raw);
     for line in fm.lines() {
         if let Some((k, v)) = line.split_once(':') {
             if k.trim().eq_ignore_ascii_case("publish") {
@@ -755,7 +900,7 @@ mod tests {
         let remote = root.join("site.git");
         let dist = root.join("dist");
         fs::create_dir_all(&dist).unwrap();
-        run_git(&root, &["init", "-q", "--bare", "site.git"]).unwrap();
+        run_git(&root, &["init", "-q", "--bare", "-b", "main", "site.git"]).unwrap();
         let url = remote.to_string_lossy().to_string();
 
         // First publish creates the branch.
@@ -782,7 +927,7 @@ mod tests {
 
         // A commit made elsewhere (say, a CNAME edited on GitHub) survives the next publish.
         let other = root.join("other").to_string_lossy().to_string();
-        run_git(&root, &["clone", "-q", &url, &other]).unwrap();
+        run_git(&root, &["clone", "-q", "-b", "main", &url, &other]).unwrap();
         fs::write(root.join("other/NOTE.txt"), "hi").unwrap();
         run_git(Path::new(&other), &["add", "-A"]).unwrap();
         run_git(Path::new(&other), &["commit", "-q", "-m", "outside change"]).unwrap();
@@ -807,8 +952,8 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         let ws = root.join("notes");
         fs::create_dir_all(ws.join(".nimbus")).unwrap();
-        run_git(&root, &["init", "-q", "--bare", "blog.git"]).unwrap();
-        run_git(&root, &["init", "-q", "--bare", "work.git"]).unwrap();
+        run_git(&root, &["init", "-q", "--bare", "-b", "main", "blog.git"]).unwrap();
+        run_git(&root, &["init", "-q", "--bare", "-b", "main", "work.git"]).unwrap();
         let blog = root.join("blog.git");
         let work = root.join("work.git");
         fs::write(
@@ -847,6 +992,54 @@ mod tests {
         // Publishing again with nothing new keeps both histories as they are.
         let msg = publish_site(&ws).unwrap();
         assert!(msg.contains("default up to date") && msg.contains("work up to date"), "{msg}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn utc_date_and_stamp_match_epoch() {
+        assert_eq!(format_utc_ymd(0), "1970-01-01");
+        assert_eq!(format_utc_stamp(0), "19700101-000000");
+        assert_eq!(format_utc_ymd(1_700_000_000), "2023-11-14");
+        assert_eq!(format_utc_stamp(1_700_000_000), "20231114-221320");
+    }
+
+    #[test]
+    fn re_running_onboarding_preserves_sites_and_extra_keys() {
+        let root = std::env::temp_dir().join(format!("nimbus-onb-preserve-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join(NIMBUS_DIR)).unwrap();
+        let initial = "\
+title = \"Old\"
+author = \"Old Author\"
+tagline = \"Keep me\"
+cname = \"blog.example.com\"
+template = \"editorial\"
+
+[sites.work]
+title = \"Work\"
+repo = \"git@x:me/work.git\"
+";
+        fs::write(root.join(NIMBUS_DIR).join("site.toml"), initial).unwrap();
+
+        let opts = WorkspaceInitOptions {
+            title: "New \"Quoted\" Title".to_string(),
+            author: "Ana".to_string(),
+            template: "developer".to_string(),
+            publish_repo: "git@x:me/main.git".to_string(),
+            publish_branch: "gh-pages".to_string(),
+        };
+        init_nimbus_workspace_with_options(&root, &opts).unwrap();
+
+        let updated = fs::read_to_string(root.join(NIMBUS_DIR).join("site.toml")).unwrap();
+        assert!(updated.contains("tagline = \"Keep me\""), "{updated}");
+        assert!(updated.contains("cname = \"blog.example.com\""), "{updated}");
+        assert!(updated.contains("[sites.work]"), "{updated}");
+        assert!(updated.contains("repo = \"git@x:me/work.git\""), "{updated}");
+
+        assert!(updated.contains(r#"title = "New \"Quoted\" Title""#), "{updated}");
+        let cfg = nimbus::config::SiteConfig::load(&root).unwrap();
+        assert_eq!(cfg.author, "Ana");
+        assert_eq!(cfg.template, "developer");
         let _ = fs::remove_dir_all(&root);
     }
 }

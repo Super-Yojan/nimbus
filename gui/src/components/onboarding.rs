@@ -15,6 +15,7 @@ const TEMPLATES: &[(&str, &str)] = &[
 
 pub struct OnboardingState {
     pub active: bool,
+    pub can_cancel: bool,
     pub step: usize,
     pub title: TextEdit,
     pub author: TextEdit,
@@ -25,33 +26,46 @@ pub struct OnboardingState {
 
 impl OnboardingState {
     pub fn for_dir(dir: &Path, active: bool) -> Self {
-        let default_title = dir
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("My Nimbus Site");
-        Self {
+        let mut s = Self {
             active,
+            can_cancel: false,
             step: 0,
-            title: TextEdit::new(default_title),
+            title: TextEdit::new(""),
             author: TextEdit::new(""),
             template: "editorial".to_string(),
             publish_repo: TextEdit::new(""),
             publish_branch: TextEdit::new("main"),
-        }
+        };
+        s.reset_for_dir(dir, active);
+        s
     }
 
     pub fn reset_for_dir(&mut self, dir: &Path, active: bool) {
-        let default_title = dir
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("My Nimbus Site");
         self.active = active;
         self.step = 0;
-        self.title = TextEdit::new(default_title);
-        self.author = TextEdit::new("");
-        self.template = "editorial".to_string();
-        self.publish_repo = TextEdit::new("");
-        self.publish_branch = TextEdit::new("main");
+        if let Ok(cfg) = nimbus::config::SiteConfig::load(dir) {
+            self.can_cancel = true;
+            self.title = TextEdit::new(&cfg.title);
+            self.author = TextEdit::new(&cfg.author);
+            self.template = if cfg.template.trim().is_empty() {
+                "editorial".to_string()
+            } else {
+                cfg.template
+            };
+            self.publish_repo = TextEdit::new(cfg.publish_repo.as_deref().unwrap_or(""));
+            self.publish_branch = TextEdit::new(&cfg.publish_branch);
+        } else {
+            let default_title = dir
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("My Nimbus Site");
+            self.can_cancel = false;
+            self.title = TextEdit::new(default_title);
+            self.author = TextEdit::new("");
+            self.template = "editorial".to_string();
+            self.publish_repo = TextEdit::new("");
+            self.publish_branch = TextEdit::new("main");
+        }
     }
 
     pub fn to_options(&self) -> WorkspaceInitOptions {
@@ -65,18 +79,20 @@ impl OnboardingState {
     }
 }
 
-pub fn onboarding_view<S, FState, FOpen, FFinish>(
+pub fn onboarding_view<S, FState, FOpen, FFinish, FCancel>(
     state: &OnboardingState,
     dir: &Path,
     state_mut: FState,
     on_open_folder: FOpen,
     on_finish: FFinish,
+    on_cancel: FCancel,
 ) -> El
 where
     S: 'static,
     FState: Fn(&mut S) -> &mut OnboardingState + Clone + 'static,
     FOpen: Fn(&mut S, &mut Tx) + 'static,
     FFinish: Fn(&mut S) + 'static,
+    FCancel: Fn(&mut S) + 'static,
 {
     let step_dots = {
         let mut dots = row().gap(6.0).center_y();
@@ -147,6 +163,26 @@ where
 
     nav = nav.child(spacer());
 
+    if state.can_cancel {
+        nav = nav.child(
+            el().key("onb-cancel")
+                .role("button")
+                .label("Cancel")
+                .focusable(true)
+                .px(12.0)
+                .py(7.0)
+                .radius(6.0)
+                .border(1.0, theme::BORDER)
+                .hover_fill(theme::INK.alpha(0.05))
+                .on_press(on_cancel)
+                .child(
+                    text("Cancel")
+                        .font(TextStyle::new(11.5, 400.0).mono())
+                        .color(theme::MUTED),
+                ),
+        );
+    }
+
     if state.step < 3 {
         let next_label = if state.step == 0 {
             "Get Started →"
@@ -175,6 +211,11 @@ where
                 ),
         );
     } else {
+        let finish_label = if state.can_cancel {
+            "Save Settings"
+        } else {
+            "Create Workspace & Start Writing"
+        };
         nav = nav.child(
             el().key("onb-finish")
                 .role("button")
@@ -186,7 +227,7 @@ where
                 .fill(theme::INK)
                 .on_press(on_finish)
                 .child(
-                    text("Create Workspace & Start Writing")
+                    text(finish_label)
                         .font(TextStyle::new(11.5, 500.0).mono())
                         .color(theme::BG),
                 ),

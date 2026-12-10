@@ -2,9 +2,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::config::{SiteConfig, SiteTarget};
+use crate::config::{SiteConfig, SiteTarget, is_ignored_dir};
 use crate::markdown::{
-    LinkTargets, Post, escape_html, format_date, parse_post, render_blocks, with_link_targets,
+    LinkTargets, Post, escape_html, format_date, parse_post, render_blocks_with_links,
 };
 use crate::wikilinks::{LinkResolver, NoteKey};
 use crate::template::TemplateEngine;
@@ -129,11 +129,12 @@ fn build_site(
         resolver: LinkResolver::new(keys),
         slugs: slugs.clone(),
     };
-    let bodies: Vec<String> = with_link_targets(link_targets, || {
-        order.iter().map(|&i| render_blocks(&notes[i].blocks)).collect()
-    });
+    let bodies: Vec<String> = order
+        .iter()
+        .map(|&i| render_blocks_with_links(&notes[i].blocks, Some(&link_targets)))
+        .collect();
 
-    let mut templates = TemplateEngine::new(&target.templates_dir);
+    let mut templates = TemplateEngine::with_builtin(&target.templates_dir, &target.template);
     let author_esc = escape_html(&target.author);
     let slug_of = |i: usize| slugs[i].clone().unwrap_or_default();
 
@@ -244,18 +245,23 @@ fn collect_markdown_files(
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let name = entry.file_name();
-        if name.to_str().is_some_and(|s| s.starts_with('.')) {
-            continue;
-        }
         let path = entry.path();
         if out_dirs.contains(&path) {
             continue;
         }
         let ty = entry.file_type()?;
         if ty.is_dir() {
+            if name.to_str().is_some_and(is_ignored_dir) {
+                continue;
+            }
             collect_markdown_files(&path, out_dirs, out)?;
-        } else if path.extension().and_then(|s| s.to_str()) == Some("md") {
-            out.push(path);
+        } else {
+            if name.to_str().is_some_and(|s| s.starts_with('.')) {
+                continue;
+            }
+            if path.extension().and_then(|s| s.to_str()) == Some("md") {
+                out.push(path);
+            }
         }
     }
     Ok(())

@@ -2,6 +2,7 @@
 title: Shipping a Zero-Dependency Live Reload Server
 date: 2026-12-07
 summary: Writing an RFC 6455 WebSocket server in 200 lines of standard Rust.
+publish: true
 ---
 
 When you build developer tools, compile time is a feature. Skipping heavy async runtimes lets a static site generator compile in under half a second and run anywhere without external libraries.

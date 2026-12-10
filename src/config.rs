@@ -273,15 +273,36 @@ fn validate_site_name(name: &str) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+pub fn toml_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+pub fn is_ignored_dir(name: &str) -> bool {
+    name.starts_with('.') || matches!(name, "dist" | "target" | "node_modules")
+}
+
 pub fn init_workspace(site_dir: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let nimbus_dir = site_dir.join(NIMBUS_DIR);
     fs::create_dir_all(nimbus_dir.join("images"))?;
     let config_path = nimbus_dir.join("site.toml");
     if !config_path.exists() {
-        let title = site_dir
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("My Nimbus Site");
+        let title = toml_escape(
+            site_dir
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("My Nimbus Site"),
+        );
         let default_config = format!(
             "title = \"{title}\"\nauthor = \"\"\ntagline = \"\"\ntemplate = \"editorial\"\n"
         );

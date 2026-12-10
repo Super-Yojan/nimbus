@@ -2,6 +2,7 @@
 title: A Simple 75% Hydration Country Loaf
 date: 2026-12-06
 summary: My go-to weekend recipe that needs just four stretch-and-folds and an overnight rest.
+publish: true
 ---
 
 Good bread doesn't need a complicated schedule. Mix flour, water, starter, and salt on Saturday afternoon, fold every thirty minutes for two hours, and let the fridge do the rest overnight.

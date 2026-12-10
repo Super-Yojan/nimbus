@@ -619,6 +619,15 @@ $$`,
       return out.join('\n');
     }
 
+    function startsValidTable(lines, idx) {
+      if (idx + 1 >= lines.length || !lines[idx].includes('|') || !isTableSep(lines[idx + 1])) {
+        return false;
+      }
+      const header = splitTableCells(lines[idx]);
+      const sep = splitTableCells(lines[idx + 1]);
+      return header.length > 0 && header.length === sep.length;
+    }
+
     function renderPreview() {
       const lines = inputEl.value.split('\n');
       let html = '';
@@ -651,32 +660,34 @@ $$`,
           continue;
         }
 
-        if (i + 1 < lines.length && t.includes('|') && isTableSep(lines[i + 1])) {
+        if (startsValidTable(lines, i)) {
           const header = splitTableCells(lines[i]);
           const sep = splitTableCells(lines[i + 1]);
-          if (header.length === sep.length && header.length > 0) {
-            const aligns = sep.map(c => (c.startsWith(':') && c.endsWith(':')) ? 'text-center' : c.endsWith(':') ? 'text-right' : 'text-left');
-            const rows = [];
-            i += 2;
-            while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
-              const cells = splitTableCells(lines[i]);
-              while (cells.length < header.length) cells.push('');
-              rows.push(cells.slice(0, header.length));
-              i++;
-            }
-            const ths = header.map((h, idx) => `<th class="border-b border-[#D2CFB8] px-3 py-2 font-semibold ${aligns[idx]}">${renderInline(h, [])}</th>`).join('');
-            const trs = rows.map((r, rIdx) => {
-              const bg = rIdx % 2 === 1 ? 'bg-[#EFECE0]/55' : '';
-              const tds = r.map((c, idx) => `<td class="border-b border-[#E4E1CF] px-3 py-2 ${aligns[idx]}">${renderInline(c, [])}</td>`).join('');
-              return `<tr class="${bg}">${tds}</tr>`;
-            }).join('');
-            html += `<div class="overflow-x-auto rounded-lg border border-[#D2CFB8] bg-[#F5F3E8]"><table class="w-full border-collapse text-[12px]"><thead class="bg-[#ECE9D8]"><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
-            continue;
+          const aligns = sep.map(c => (c.startsWith(':') && c.endsWith(':')) ? 'text-center' : c.endsWith(':') ? 'text-right' : 'text-left');
+          const rows = [];
+          i += 2;
+          while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+            const cells = splitTableCells(lines[i]);
+            while (cells.length < header.length) cells.push('');
+            rows.push(cells.slice(0, header.length));
+            i++;
           }
+          const ths = header.map((h, idx) => `<th class="border-b border-[#D2CFB8] px-3 py-2 font-semibold ${aligns[idx]}">${renderInline(h, [])}</th>`).join('');
+          const trs = rows.map((r, rIdx) => {
+            const bg = rIdx % 2 === 1 ? 'bg-[#EFECE0]/55' : '';
+            const tds = r.map((c, idx) => `<td class="border-b border-[#E4E1CF] px-3 py-2 ${aligns[idx]}">${renderInline(c, [])}</td>`).join('');
+            return `<tr class="${bg}">${tds}</tr>`;
+          }).join('');
+          html += `<div class="overflow-x-auto rounded-lg border border-[#D2CFB8] bg-[#F5F3E8]"><table class="w-full border-collapse text-[12px]"><thead class="bg-[#ECE9D8]"><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+          continue;
         }
 
         const para = [];
-        while (i < lines.length && lines[i].trim() && !lines[i].trim().startsWith('$$') && !(i + 1 < lines.length && lines[i].includes('|') && isTableSep(lines[i + 1]))) {
+        while (i < lines.length && lines[i].trim() && !lines[i].trim().startsWith('$$') && !startsValidTable(lines, i)) {
+          para.push(lines[i].trim());
+          i++;
+        }
+        if (para.length === 0 && i < lines.length) {
           para.push(lines[i].trim());
           i++;
         }

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 pub struct TemplateEngine {
     root: PathBuf,
+    builtin: Option<String>,
     cache: HashMap<String, String>,
 }
 
@@ -11,6 +12,15 @@ impl TemplateEngine {
     pub fn new(root: &Path) -> Self {
         Self {
             root: root.to_path_buf(),
+            builtin: None,
+            cache: HashMap::new(),
+        }
+    }
+
+    pub fn with_builtin(root: &Path, builtin: impl Into<String>) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            builtin: Some(builtin.into()),
             cache: HashMap::new(),
         }
     }
@@ -20,8 +30,23 @@ impl TemplateEngine {
             return Ok(tpl.clone());
         }
         let path = self.root.join(name);
-        let content = fs::read_to_string(&path)
-            .map_err(|e| format!("Failed to read template {}: {}", path.display(), e))?;
+        let content = match fs::read_to_string(&path) {
+            Ok(c) => c,
+            Err(err) => {
+                if err.kind() == std::io::ErrorKind::NotFound {
+                    if let Some(embedded) = self
+                        .builtin
+                        .as_deref()
+                        .and_then(|t| builtin_template(t, name))
+                    {
+                        let s = embedded.to_string();
+                        self.cache.insert(name.to_string(), s.clone());
+                        return Ok(s);
+                    }
+                }
+                return Err(format!("Failed to read template {}: {}", path.display(), err).into());
+            }
+        };
         self.cache.insert(name.to_string(), content.clone());
         Ok(content)
     }
@@ -55,5 +80,41 @@ impl TemplateEngine {
                 ("content", &content),
             ],
         )
+    }
+}
+
+fn builtin_template(template_name: &str, file_name: &str) -> Option<&'static str> {
+    match (template_name, file_name) {
+        ("editorial", "base.html") => Some(include_str!("../templates/editorial/base.html")),
+        ("editorial", "index.html") => Some(include_str!("../templates/editorial/index.html")),
+        ("editorial", "post.html") => Some(include_str!("../templates/editorial/post.html")),
+        ("editorial", "partials/post_item.html") => {
+            Some(include_str!("../templates/editorial/partials/post_item.html"))
+        }
+        ("developer", "base.html") => Some(include_str!("../templates/developer/base.html")),
+        ("developer", "index.html") => Some(include_str!("../templates/developer/index.html")),
+        ("developer", "post.html") => Some(include_str!("../templates/developer/post.html")),
+        ("developer", "partials/post_item.html") => {
+            Some(include_str!("../templates/developer/partials/post_item.html"))
+        }
+        ("business", "base.html") => Some(include_str!("../templates/business/base.html")),
+        ("business", "index.html") => Some(include_str!("../templates/business/index.html")),
+        ("business", "post.html") => Some(include_str!("../templates/business/post.html")),
+        ("business", "partials/post_item.html") => {
+            Some(include_str!("../templates/business/partials/post_item.html"))
+        }
+        ("hobby", "base.html") => Some(include_str!("../templates/hobby/base.html")),
+        ("hobby", "index.html") => Some(include_str!("../templates/hobby/index.html")),
+        ("hobby", "post.html") => Some(include_str!("../templates/hobby/post.html")),
+        ("hobby", "partials/post_item.html") => {
+            Some(include_str!("../templates/hobby/partials/post_item.html"))
+        }
+        ("notes", "base.html") => Some(include_str!("../templates/notes/base.html")),
+        ("notes", "index.html") => Some(include_str!("../templates/notes/index.html")),
+        ("notes", "post.html") => Some(include_str!("../templates/notes/post.html")),
+        ("notes", "partials/post_item.html") => {
+            Some(include_str!("../templates/notes/partials/post_item.html"))
+        }
+        _ => None,
     }
 }
