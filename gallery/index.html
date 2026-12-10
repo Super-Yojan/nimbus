@@ -1,299 +1,728 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nimbus — Static Site Generator &amp; Template Gallery</title>
+  <title>nimbus — Take notes to teach</title>
+  <meta name="description" content="A native Rust writing workspace with Vim, sidenotes, LaTeX, and aligned tables. Keep drafts private—publish only what's ready to an editorial site in one click.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <style>
-    body {
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    @font-face {
+      font-family: "OpenMono";
+      src: url("./demos/editorial/fonts/OpenMono-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "OpenMono";
+      src: url("./demos/editorial/fonts/OpenMono-Italic.woff2") format("woff2");
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "OpenMono";
+      src: url("./demos/editorial/fonts/OpenMono-Medium.woff2") format("woff2");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "OpenMono";
+      src: url("./demos/editorial/fonts/OpenMono-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "OpenMono";
+      src: url("./demos/editorial/fonts/OpenMono-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
     }
 
-    code, pre, .font-mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    :root {
+      --paper: #E6E4CD;
+      --paper-soft: #EFECE0;
+      --paper-card: #F5F3E8;
+      --ink: #111110;
+      --muted: #686556;
+      --faint: #8F8B77;
+      --border: #C4C1A8;
+      --border-soft: #D2CFB8;
+      --rose: #C84438;
+      --rose-line: #E0918A;
+      --emerald: #10B981;
+    }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: "OpenMono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .grid-rule {
+      border-color: var(--border);
+      border-style: dashed;
+    }
+
+    .blueprint-grid {
+      background-image:
+        linear-gradient(to right, rgba(20, 20, 18, 0.075) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(20, 20, 18, 0.075) 1px, transparent 1px);
+      background-size: 96px 96px;
+    }
+
+    .tilted-blueprint {
+      position: absolute;
+      inset: -30% -18%;
+      transform: rotate(-8deg);
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    .app-shadow {
+      box-shadow:
+        0 24px 60px -20px rgba(24, 22, 16, 0.22),
+        0 2px 6px rgba(24, 22, 16, 0.08);
+    }
+
+    .pg-highlight {
+      color: var(--rose);
+      text-decoration: underline;
+      text-decoration-color: var(--rose-line);
+      text-underline-offset: 4px;
+    }
+
+    .sidenote-stem {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      margin-top: 6px;
+    }
+    .sidenote-stem::before {
+      content: "";
+      display: block;
+      width: 14px;
+      height: 1px;
+      background: var(--rose-line);
+    }
+    .sidenote-stem::after {
+      content: "";
+      display: block;
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--rose-line);
     }
 
     .preview-frame {
-      width: 200%;
-      height: 200%;
-      transform: scale(0.5);
+      width: 185%;
+      height: 185%;
+      transform: scale(0.54);
       transform-origin: top left;
       pointer-events: none;
       border: 0;
     }
+
+    textarea:focus {
+      outline: none;
+    }
   </style>
 </head>
 
-<body class="min-h-screen bg-neutral-50 text-neutral-900 antialiased">
+<body class="min-h-screen selection:bg-[#111110] selection:text-[#E6E4CD]">
 
   <!-- Top Navigation -->
-  <header class="sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md">
+  <header class="sticky top-0 z-30 border-b border-dashed border-[#C4C1A8] bg-[#E6E4CD]/88 backdrop-blur-md">
     <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
-      <a href="./index.html" class="flex items-center gap-2.5 text-sm font-bold tracking-tight text-neutral-950">
-        <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-neutral-900 font-mono text-xs text-white">N</span>
-        <span>Nimbus</span>
+      <a href="#top" class="flex items-center gap-2.5 text-sm font-bold tracking-tight text-[#111110]">
+        <span class="inline-block h-2 w-2 rounded-full bg-[#111110]"></span>
+        <span>nimbus</span>
+        <span class="hidden sm:inline text-[10px] font-normal uppercase tracking-widest text-[#686556]">· open mit</span>
       </a>
-      <nav class="flex items-center gap-5 text-xs font-medium text-neutral-600">
-        <a href="#gallery" class="hover:text-neutral-950">Templates</a>
-        <a href="#quickstart" class="hover:text-neutral-950">Quick Start</a>
-        <a href="https://github.com/Super-Yojan/nimbus" target="_blank" rel="noopener" class="rounded-md bg-neutral-900 px-3 py-1.5 text-white hover:bg-neutral-700 transition-colors">
-          GitHub →
+      <nav class="flex items-center gap-5 text-[11px] text-[#686556]">
+        <a href="#philosophy" class="hidden md:inline hover:text-[#111110] transition-colors">Philosophy</a>
+        <a href="#playground" class="hover:text-[#111110] transition-colors">Playground</a>
+        <a href="#workflow" class="hidden sm:inline hover:text-[#111110] transition-colors">Workflow</a>
+        <a href="#output" class="hidden sm:inline hover:text-[#111110] transition-colors">Output</a>
+        <a href="#install" class="hover:text-[#111110] transition-colors">Install</a>
+        <a href="https://github.com/Super-Yojan/nimbus" target="_blank" rel="noopener"
+           class="rounded border border-[#111110] bg-[#111110] px-3 py-1.5 text-[11px] font-medium text-[#E6E4CD] hover:bg-transparent hover:text-[#111110] transition-colors">
+          GitHub ↗
         </a>
       </nav>
     </div>
   </header>
 
-  <!-- Hero -->
-  <section class="border-b border-neutral-200 bg-white">
-    <div class="mx-auto max-w-6xl px-6 py-16 lg:py-20">
-      <div class="max-w-2xl">
-        <p class="mb-3 inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 font-mono text-[11px] text-neutral-600">
-          Zero-dependency Rust SSG · Sub-second builds · Live WS reload
-        </p>
-        <h1 class="text-3xl font-bold tracking-tight text-neutral-950 sm:text-4xl">
-          Build fast, clean websites from Markdown — in one binary.
+  <!-- Hero: Architectural Poster-Inspired Blueprint -->
+  <section id="top" class="relative overflow-hidden border-b border-dashed border-[#C4C1A8]">
+    <!-- Tilted SVG Architectural Grid -->
+    <div class="tilted-blueprint" aria-hidden="true">
+      <svg class="h-full w-full" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="nimbus-grid" width="120" height="120" patternUnits="userSpaceOnUse">
+            <path d="M 120 0 L 0 0 0 120" fill="none" stroke="rgba(17,17,16,0.12)" stroke-width="1" stroke-dasharray="4 4" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#nimbus-grid)" />
+        <!-- Architectural guide rails echoing the Nimbus poster -->
+        <line x1="0%" y1="47%" x2="100%" y2="47%" stroke="rgba(17,17,16,0.16)" stroke-width="1" stroke-dasharray="3 3" />
+        <line x1="0%" y1="48.5%" x2="100%" y2="48.5%" stroke="rgba(17,17,16,0.12)" stroke-width="1" stroke-dasharray="3 3" />
+        <line x1="0%" y1="53.5%" x2="100%" y2="53.5%" stroke="rgba(17,17,16,0.16)" stroke-width="1" stroke-dasharray="3 3" />
+        <line x1="42%" y1="0%" x2="42%" y2="100%" stroke="rgba(17,17,16,0.13)" stroke-width="1" stroke-dasharray="3 3" />
+        <line x1="58%" y1="0%" x2="58%" y2="100%" stroke="rgba(17,17,16,0.13)" stroke-width="1" stroke-dasharray="3 3" />
+      </svg>
+    </div>
+
+    <!-- Subtle Marginalia Coordinate Callouts (Desktop) -->
+    <div class="pointer-events-none hidden lg:block" aria-hidden="true">
+      <span class="absolute left-10 top-14 -rotate-6 text-[9.5px] uppercase tracking-[0.18em] text-[#686556]/80">
+        OPEN MIT · RUST + RUNE
+      </span>
+      <span class="absolute right-12 top-16 -rotate-6 text-[9.5px] uppercase tracking-[0.18em] text-[#686556]/80">
+        EASY TO PUBLISH
+      </span>
+      <span class="absolute left-12 top-64 -rotate-6 max-w-[170px] text-[9px] leading-relaxed uppercase tracking-[0.12em] text-[#686556]/70">
+        UNDERSTAND.<br>NOT JUST MEMORIZE.
+      </span>
+      <span class="absolute right-12 top-60 -rotate-6 max-w-[180px] text-right text-[9px] leading-relaxed uppercase tracking-[0.12em] text-[#686556]/70">
+        TAKE NOTES TO TEACH.
+      </span>
+    </div>
+
+    <div class="relative mx-auto max-w-6xl px-6 pt-16 pb-16 sm:pt-24 sm:pb-20">
+      <div class="mx-auto max-w-2xl text-center">
+        <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-[#C4C1A8] bg-[#EFECE0]/90 px-3 py-1 text-[10.5px] tracking-wide text-[#686556]">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#10B981]"></span>
+          <span>Local-first notebook &amp; editorial publisher · MIT</span>
+        </div>
+
+        <h1 class="text-4xl font-bold tracking-tight text-[#111110] sm:text-5xl md:text-[54px] md:leading-[1.08]">
+          Don't take notes to remember.<br>
+          <span class="underline decoration-[#E0918A] decoration-2 underline-offset-8">Take notes to teach.</span>
         </h1>
-        <p class="mt-4 text-base leading-relaxed text-neutral-600">
-          Nimbus compiles plain Markdown into lightweight static sites ready for GitHub Pages.
-          Pick a built-in template for developer logs, business sites, hobby blogs, or hosted notes — and customize freely.
+
+        <p class="mx-auto mt-6 max-w-xl text-[13px] leading-[1.8] text-[#4C493E] sm:text-[13.5px]">
+          Nimbus is a native Rust writing workspace with Vim keybindings, margin sidenotes, real LaTeX SVGs, and aligned tables. Keep every draft private—publish only what's ready to a clean editorial site in one click.
         </p>
-        <div class="mt-7 flex flex-wrap items-center gap-3">
-          <a href="#gallery" class="rounded-lg bg-neutral-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors">
-            Explore Templates
+
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a href="https://github.com/Super-Yojan/nimbus" target="_blank" rel="noopener"
+             class="inline-flex items-center gap-2 rounded-md border border-[#111110] bg-[#111110] px-5 py-2.5 text-xs font-medium text-[#E6E4CD] hover:bg-[#272622] transition-colors">
+            <span>Get Nimbus on GitHub</span>
+            <span aria-hidden="true">↗</span>
           </a>
-          <a href="#quickstart" class="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 font-mono text-xs text-neutral-800 hover:border-neutral-400 transition-colors">
-            nimbus serve --port 3000
+          <a href="#playground"
+             class="inline-flex items-center gap-2 rounded-md border border-[#B5B298] bg-[#EFECE0]/80 px-5 py-2.5 text-xs font-medium text-[#111110] hover:border-[#111110] hover:bg-[#F5F3E8] transition-colors">
+            <span>Try live syntax</span>
+            <span aria-hidden="true">↓</span>
           </a>
+        </div>
+      </div>
+
+      <!-- Centerpiece: Real Nimbus Desktop Screenshot -->
+      <div class="mt-12 sm:mt-14">
+        <div class="app-shadow overflow-hidden rounded-xl border border-[#B8B59B] bg-[#F5F3E8]">
+          <div class="flex items-center justify-between border-b border-[#D2CFB8] bg-[#ECE9D8] px-4 py-2.5">
+            <div class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-full bg-[#D9483B]/60"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#D4A23E]/60"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#10B981]/60"></span>
+            </div>
+            <span class="text-[10.5px] text-[#686556]">Nimbus · Native Rust + Rune · Split Preview</span>
+            <span class="text-[10px] text-[#8F8B77]">⌘K</span>
+          </div>
+          <img
+            src="./assets/nimbus-app.png"
+            alt="Nimbus native desktop editor showing split Markdown editing on the left and live editorial preview with sidenotes, LaTeX equations, tables, and Rust syntax highlighting on the right"
+            class="block w-full h-auto"
+          />
+        </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-[#686556]">
+          <span>Captured directly from the native Nimbus desktop app (no Electron, no WebView).</span>
+          <span>Sidenotes · STIX Two Math SVG · Auto-aligned Tables · Vim</span>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Gallery -->
-  <main id="gallery" class="mx-auto max-w-6xl px-6 py-14">
-    <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h2 class="text-xl font-bold tracking-tight text-neutral-950">Template Gallery</h2>
-        <p class="mt-1 text-sm text-neutral-500">Every preview below is a live static site compiled by Nimbus.</p>
+  <!-- Philosophy / Manifesto Strip (from the Nimbus poster) -->
+  <section id="philosophy" class="border-b border-dashed border-[#C4C1A8]">
+    <div class="mx-auto grid max-w-6xl grid-cols-1 divide-y divide-dashed divide-[#C4C1A8] md:grid-cols-3 md:divide-x md:divide-y-0">
+      <div class="px-6 py-10">
+        <p class="text-[10px] uppercase tracking-[0.18em] text-[#8F8B77]">01 / Understand</p>
+        <p class="mt-3 text-[13.5px] font-medium leading-[1.7] text-[#111110]">
+          "If you can't explain it simply, you don't understand it well enough."
+        </p>
+        <p class="mt-2.5 text-[11.5px] leading-relaxed text-[#686556]">
+          The ultimate test of understanding is being able to explain an idea clearly to someone else.
+        </p>
       </div>
-
-      <!-- Category Filters -->
-      <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter templates">
-        <button type="button" data-filter="all" class="filter-btn rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white cursor-pointer">All (5)</button>
-        <button type="button" data-filter="developer" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Developer</button>
-        <button type="button" data-filter="business" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Business</button>
-        <button type="button" data-filter="hobby" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Hobby Blog</button>
-        <button type="button" data-filter="notes" class="filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer">Hosted Notes</button>
+      <div class="px-6 py-10">
+        <p class="text-[10px] uppercase tracking-[0.18em] text-[#8F8B77]">02 / Explain</p>
+        <p class="mt-3 text-[13.5px] font-medium leading-[1.7] text-[#111110]">
+          "Write not to store information, but to explain to someone else."
+        </p>
+        <p class="mt-2.5 text-[11.5px] leading-relaxed text-[#686556]">
+          Margin sidenotes, crisp equations, and clean tables turn rough study notes into readable lessons.
+        </p>
+      </div>
+      <div class="px-6 py-10">
+        <p class="text-[10px] uppercase tracking-[0.18em] text-[#8F8B77]">03 / Compound</p>
+        <p class="mt-3 text-[13.5px] font-medium leading-[1.7] text-[#111110]">
+          "Always learn. Always grow."
+        </p>
+        <p class="mt-2.5 text-[11.5px] leading-relaxed text-[#686556]">
+          Keep your whole knowledge base private in Git—and publish your clearest explanations to the web.
+        </p>
       </div>
     </div>
+  </section>
 
-    <div class="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
-
-      <!-- Card 1: Editorial -->
-      <article data-category="developer" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
-        <a href="./demos/editorial/index.html" class="block border-b border-neutral-200 bg-white">
-          <div class="flex items-center gap-1.5 border-b border-neutral-100 bg-neutral-50 px-3 py-2">
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="ml-2 font-mono text-[10px] text-neutral-400">editorial</span>
-          </div>
-          <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
-            <iframe src="./demos/editorial/posts/zero-copy-buffers.html" title="Editorial template preview" class="preview-frame" loading="lazy"></iframe>
-          </div>
-        </a>
-        <div class="flex flex-1 flex-col justify-between p-5">
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-neutral-950">Editorial</h3>
-              <span class="rounded bg-neutral-100 px-2 py-0.5 font-mono text-[10px] text-neutral-600">Developer · Essays</span>
-            </div>
-            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
-              Tufte-inspired OpenMono layout with 7-column desktop grid, inline highlighted terms, margin sidenotes, and leader lines.
-            </p>
-          </div>
-          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
-            <a href="./demos/editorial/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
-            <a href="./demos/editorial/posts/zero-copy-buffers.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- Card 2: Developer -->
-      <article data-category="developer" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
-        <a href="./demos/developer/index.html" class="block border-b border-neutral-200 bg-[#0b0d11]">
-          <div class="flex items-center gap-1.5 border-b border-zinc-800 bg-[#111318] px-3 py-2">
-            <span class="h-2 w-2 rounded-full bg-zinc-700"></span>
-            <span class="h-2 w-2 rounded-full bg-zinc-700"></span>
-            <span class="h-2 w-2 rounded-full bg-zinc-700"></span>
-            <span class="ml-2 font-mono text-[10px] text-zinc-500">developer</span>
-          </div>
-          <div class="relative aspect-[16/10] w-full overflow-hidden bg-[#0b0d11]">
-            <iframe src="./demos/developer/index.html" title="Developer template preview" class="preview-frame" loading="lazy"></iframe>
-          </div>
-        </a>
-        <div class="flex flex-1 flex-col justify-between p-5">
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-neutral-950">Developer</h3>
-              <span class="rounded bg-emerald-50 px-2 py-0.5 font-mono text-[10px] text-emerald-700">Developer · Dark</span>
-            </div>
-            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
-              Crisp dark-mode engineering log &amp; portfolio with availability badge, syntax-highlighted code blocks, and Devicon badges.
-            </p>
-          </div>
-          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
-            <a href="./demos/developer/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
-            <a href="./demos/developer/posts/live-reload-server.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- Card 3: Business -->
-      <article data-category="business" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
-        <a href="./demos/business/index.html" class="block border-b border-neutral-200 bg-slate-50">
-          <div class="flex items-center gap-1.5 border-b border-neutral-100 bg-neutral-50 px-3 py-2">
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="ml-2 font-mono text-[10px] text-neutral-400">business</span>
-          </div>
-          <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
-            <iframe src="./demos/business/index.html" title="Business template preview" class="preview-frame" loading="lazy"></iframe>
-          </div>
-        </a>
-        <div class="flex flex-1 flex-col justify-between p-5">
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-neutral-950">Business Studio</h3>
-              <span class="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[10px] text-indigo-700">Business</span>
-            </div>
-            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
-              Clean company &amp; studio landing page with hero, contact CTA, and 2-column case studies and product updates.
-            </p>
-          </div>
-          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
-            <a href="./demos/business/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
-            <a href="./demos/business/posts/faster-checkout.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- Card 4: Hobby Blog -->
-      <article data-category="hobby" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
-        <a href="./demos/hobby/index.html" class="block border-b border-neutral-200 bg-[#faf7f2]">
-          <div class="flex items-center gap-1.5 border-b border-[#ece5da] bg-[#f5efe6] px-3 py-2">
-            <span class="h-2 w-2 rounded-full bg-[#d6c9b8]"></span>
-            <span class="h-2 w-2 rounded-full bg-[#d6c9b8]"></span>
-            <span class="h-2 w-2 rounded-full bg-[#d6c9b8]"></span>
-            <span class="ml-2 font-mono text-[10px] text-[#8a7967]">hobby</span>
-          </div>
-          <div class="relative aspect-[16/10] w-full overflow-hidden bg-[#faf7f2]">
-            <iframe src="./demos/hobby/index.html" title="Hobby blog template preview" class="preview-frame" loading="lazy"></iframe>
-          </div>
-        </a>
-        <div class="flex flex-1 flex-col justify-between p-5">
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-neutral-950">Hobby Journal</h3>
-              <span class="rounded bg-amber-50 px-2 py-0.5 font-mono text-[10px] text-amber-800">Hobby Blog</span>
-            </div>
-            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
-              Warm paper aesthetic with classic serif typography for cooking journals, travel logs, photography, and personal essays.
-            </p>
-          </div>
-          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
-            <a href="./demos/hobby/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
-            <a href="./demos/hobby/posts/country-loaf.html" class="text-neutral-500 hover:text-neutral-900">Sample Post</a>
-          </div>
-        </div>
-      </article>
-
-      <!-- Card 5: Hosted Notes -->
-      <article data-category="notes" class="gallery-card flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs transition-all hover:border-neutral-300 hover:shadow-md">
-        <a href="./demos/notes/index.html" class="block border-b border-neutral-200 bg-white">
-          <div class="flex items-center gap-1.5 border-b border-neutral-100 bg-neutral-50 px-3 py-2">
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="h-2 w-2 rounded-full bg-neutral-300"></span>
-            <span class="ml-2 font-mono text-[10px] text-neutral-400">notes</span>
-          </div>
-          <div class="relative aspect-[16/10] w-full overflow-hidden bg-white">
-            <iframe src="./demos/notes/index.html" title="Hosted notes template preview" class="preview-frame" loading="lazy"></iframe>
-          </div>
-        </a>
-        <div class="flex flex-1 flex-col justify-between p-5">
-          <div>
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-neutral-950">Hosted Notes</h3>
-              <span class="rounded bg-zinc-100 px-2 py-0.5 font-mono text-[10px] text-zinc-700">Hosted Notes</span>
-            </div>
-            <p class="mt-2 text-xs leading-relaxed text-neutral-600">
-              Compact, tabular knowledge base &amp; digital garden with breadcrumbs, quick scanning, and clean code snippets.
-            </p>
-          </div>
-          <div class="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3.5 text-xs font-medium">
-            <a href="./demos/notes/index.html" class="text-neutral-900 hover:underline underline-offset-4">Open Demo →</a>
-            <a href="./demos/notes/posts/raft-consensus.html" class="text-neutral-500 hover:text-neutral-900">Sample Note</a>
-          </div>
-        </div>
-      </article>
-
-    </div>
-  </main>
-
-  <!-- Quick Start -->
-  <section id="quickstart" class="border-t border-neutral-200 bg-white">
-    <div class="mx-auto max-w-6xl px-6 py-14">
-      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-center">
+  <!-- Interactive "Try the syntax" Live Playground -->
+  <section id="playground" class="border-b border-dashed border-[#C4C1A8] py-16 sm:py-20">
+    <div class="mx-auto max-w-6xl px-6">
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h2 class="text-xl font-bold tracking-tight text-neutral-950">Get started in 30 seconds</h2>
-          <p class="mt-2 text-sm leading-relaxed text-neutral-600">
-            Install the Nimbus binary, pick any template in <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-xs">site.toml</code>, write Markdown in <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-xs">content/</code>, and deploy <code class="rounded bg-neutral-100 px-1.5 py-0.5 text-xs">dist/</code> to GitHub Pages.
+          <p class="text-[10px] uppercase tracking-[0.18em] text-[#8F8B77]">Interactive Playground</p>
+          <h2 class="mt-1.5 text-2xl font-bold tracking-tight text-[#111110]">Try Nimbus syntax live</h2>
+          <p class="mt-1.5 text-xs text-[#686556]">
+            Edit the Markdown on the left—sidenotes, LaTeX math, and tables render immediately on the right.
           </p>
         </div>
-        <div class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-950 text-neutral-100">
-          <div class="border-b border-neutral-800 px-4 py-2 font-mono text-[11px] text-neutral-400">terminal</div>
-          <pre class="overflow-x-auto p-4 font-mono text-xs leading-relaxed"><code>git clone https://github.com/Super-Yojan/nimbus.git
-cargo install --path nimbus
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-preset="teaching" class="preset-btn rounded border border-[#111110] bg-[#111110] px-2.5 py-1 text-[10.5px] text-[#E6E4CD] cursor-pointer">Teaching Note</button>
+          <button type="button" data-preset="math" class="preset-btn rounded border border-[#C4C1A8] bg-[#EFECE0] px-2.5 py-1 text-[10.5px] text-[#4C493E] hover:border-[#111110] cursor-pointer">LaTeX</button>
+          <button type="button" data-preset="table" class="preset-btn rounded border border-[#C4C1A8] bg-[#EFECE0] px-2.5 py-1 text-[10.5px] text-[#4C493E] hover:border-[#111110] cursor-pointer">Tables</button>
+          <button type="button" id="format-tables-btn" class="rounded border border-[#C4C1A8] bg-[#F5F3E8] px-2.5 py-1 text-[10.5px] text-[#111110] hover:border-[#111110] cursor-pointer">
+            Format Tables
+          </button>
+        </div>
+      </div>
 
-# Pick a template in site.toml:
-# template = "editorial" | "developer" | "business" | "hobby" | "notes"
-nimbus serve --port 3000</code></pre>
+      <div class="mt-6 grid grid-cols-1 overflow-hidden rounded-xl border border-[#B8B59B] bg-[#F5F3E8] lg:grid-cols-2">
+        <!-- Left: Markdown Editor -->
+        <div class="flex flex-col border-b border-[#D2CFB8] lg:border-r lg:border-b-0">
+          <div class="flex items-center justify-between border-b border-[#D2CFB8] bg-[#ECE9D8] px-4 py-2 text-[10.5px] text-[#686556]">
+            <span>notes-to-teach.md</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#10B981]"></span>
+              <span>Public</span>
+            </span>
+          </div>
+          <textarea
+            id="pg-input"
+            spellcheck="false"
+            aria-label="Nimbus Markdown playground editor"
+            class="min-h-[340px] w-full flex-1 resize-none bg-[#F5F3E8] p-5 text-[12.5px] leading-[1.75] text-[#111110]"
+          ></textarea>
+        </div>
+
+        <!-- Right: Editorial Preview -->
+        <div class="flex flex-col bg-[#FAF9F2]">
+          <div class="flex items-center justify-between border-b border-[#D2CFB8] bg-[#F0EEE2] px-4 py-2 text-[10.5px] text-[#686556]">
+            <span>Editorial Preview</span>
+            <span class="text-[#8F8B77]">Live KaTeX + Sidenotes</span>
+          </div>
+          <div id="pg-preview" class="min-h-[340px] flex-1 space-y-5 p-6 text-[13px] leading-[1.75] text-[#111110]"></div>
         </div>
       </div>
     </div>
   </section>
 
-  <footer class="border-t border-neutral-200 bg-neutral-50">
-    <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-6 text-xs text-neutral-500">
-      <span>Nimbus Static Site Generator</span>
-      <a href="https://github.com/Super-Yojan/nimbus" class="hover:text-neutral-900">Super-Yojan/nimbus</a>
+  <!-- Private -> Public Workflow -->
+  <section id="workflow" class="border-b border-dashed border-[#C4C1A8] py-16 sm:py-20">
+    <div class="mx-auto max-w-6xl px-6">
+      <div class="max-w-xl">
+        <p class="text-[10px] uppercase tracking-[0.18em] text-[#8F8B77]">Private by Default · Public in One Click</p>
+        <h2 class="mt-1.5 text-2xl font-bold tracking-tight text-[#111110]">
+          Private notebook in. Clean static site out.
+        </h2>
+        <p class="mt-2 text-xs leading-relaxed text-[#686556]">
+          Keep rough thinking, daily drafts, and multiple projects in private Git repos. Only notes you mark <span class="text-[#111110]">publish: true</span> ever compile into the public site.
+        </p>
+      </div>
+
+      <div class="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div class="rounded-lg border border-[#C4C1A8] bg-[#EFECE0]/80 p-6">
+          <div class="flex items-center justify-between text-[10.5px] text-[#8F8B77]">
+            <span>STEP 01</span>
+            <span class="rounded border border-[#C4C1A8] px-2 py-0.5 text-[9.5px] text-[#686556]">publish: false</span>
+          </div>
+          <h3 class="mt-4 text-sm font-bold text-[#111110]">Write in your private repo</h3>
+          <p class="mt-2 text-[12px] leading-relaxed text-[#686556]">
+            Plain Markdown files with a hidden <code class="rounded bg-[#E6E4CD] px-1 text-[#111110]">.nimbus/</code> folder. Navigate with Vim keybindings, paste or drag-and-drop images, and switch between multiple projects.
+          </p>
+        </div>
+
+        <div class="rounded-lg border border-[#C4C1A8] bg-[#EFECE0]/80 p-6">
+          <div class="flex items-center justify-between text-[10.5px] text-[#8F8B77]">
+            <span>STEP 02</span>
+            <span class="inline-flex items-center gap-1 rounded border border-[#10B981]/40 px-2 py-0.5 text-[9.5px] text-[#111110]">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#10B981]"></span>Public
+            </span>
+          </div>
+          <h3 class="mt-4 text-sm font-bold text-[#111110]">Promote what's ready to teach</h3>
+          <p class="mt-2 text-[12px] leading-relaxed text-[#686556]">
+            Click the <strong class="font-semibold text-[#111110]">Private / Public</strong> pill in the header when a note is clear enough to share. Everything else stays strictly local and private.
+          </p>
+        </div>
+
+        <div class="rounded-lg border border-[#C4C1A8] bg-[#EFECE0]/80 p-6">
+          <div class="flex items-center justify-between text-[10.5px] text-[#8F8B77]">
+            <span>STEP 03</span>
+            <code class="rounded bg-[#111110] px-2 py-0.5 text-[9.5px] text-[#E6E4CD]">:publish</code>
+          </div>
+          <h3 class="mt-4 text-sm font-bold text-[#111110]">Compile &amp; push only the output</h3>
+          <p class="mt-2 text-[12px] leading-relaxed text-[#686556]">
+            Press <code class="rounded bg-[#E6E4CD] px-1 text-[#111110]">⌘⇧P</code> or run <code class="rounded bg-[#E6E4CD] px-1 text-[#111110]">:publish</code>. Nimbus backs up your private repo, compiles only public posts + OpenMono fonts + KaTeX, and pushes the static site with an automatic GitHub Pages workflow.
+          </p>
+        </div>
+      </div>
+
+      <!-- Compact Capability Tags -->
+      <div class="mt-8 flex flex-wrap gap-2 text-[11px] text-[#4C493E]">
+        <span class="rounded border border-dashed border-[#B5B298] bg-[#EFECE0]/60 px-3 py-1">Native Rust + Rune GPU UI</span>
+        <span class="rounded border border-dashed border-[#B5B298] bg-[#EFECE0]/60 px-3 py-1">Vim Keybindings (modalkit)</span>
+        <span class="rounded border border-dashed border-[#B5B298] bg-[#EFECE0]/60 px-3 py-1">Inline &amp; Display LaTeX SVGs</span>
+        <span class="rounded border border-dashed border-[#B5B298] bg-[#EFECE0]/60 px-3 py-1">⌘V &amp; Drag-and-Drop Images</span>
+        <span class="rounded border border-dashed border-[#B5B298] bg-[#EFECE0]/60 px-3 py-1">Auto-aligned Markdown Tables</span>
+        <span class="rounded border border-dashed border-[#B5B298] bg-[#EFECE0]/60 px-3 py-1">Multi-Project Switcher</span>
+        <span class="rounded border border-dashed border-[#B5B298] bg-[#EFECE0]/60 px-3 py-1">GUI + CLI Single Binary</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Published Output (Signature Editorial + Secondary Theme Links) -->
+  <section id="output" class="border-b border-dashed border-[#C4C1A8] py-16 sm:py-20">
+    <div class="mx-auto max-w-6xl px-6">
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p class="text-[10px] uppercase tracking-[0.18em] text-[#8F8B77]">Published Output</p>
+          <h2 class="mt-1.5 text-2xl font-bold tracking-tight text-[#111110]">Editorial reading experience, zero bloat</h2>
+          <p class="mt-1.5 max-w-xl text-xs leading-relaxed text-[#686556]">
+            Your public notes compile to fast, self-contained HTML with bundled OpenMono fonts, interactive margin sidenotes, syntax highlighting, and KaTeX math.
+          </p>
+        </div>
+        <a href="./demos/editorial/index.html" target="_blank" rel="noopener"
+           class="inline-flex items-center gap-1.5 text-xs font-medium text-[#111110] underline decoration-[#E0918A] underline-offset-4 hover:text-[#686556]">
+          Open live Editorial demo ↗
+        </a>
+      </div>
+
+      <!-- Featured Editorial Demo Frame -->
+      <div class="mt-7 overflow-hidden rounded-xl border border-[#B8B59B] bg-white app-shadow">
+        <div class="flex items-center justify-between border-b border-neutral-200 bg-neutral-100/90 px-4 py-2 text-[10.5px] text-neutral-500">
+          <span>editorial · signature output</span>
+          <a href="./demos/editorial/index.html" target="_blank" rel="noopener" class="hover:text-neutral-900">Full screen ↗</a>
+        </div>
+        <div class="relative h-[360px] w-full overflow-hidden bg-white">
+          <iframe src="./demos/editorial/index.html" title="Editorial template live output" class="preview-frame" loading="lazy"></iframe>
+        </div>
+      </div>
+
+      <!-- Secondary Built-in Theme Links -->
+      <div class="mt-6 flex flex-wrap items-center gap-2.5 text-[11px] text-[#686556]">
+        <span class="text-[10px] uppercase tracking-[0.14em] text-[#8F8B77]">Also includes 4 templates:</span>
+        <a href="./demos/developer/index.html" target="_blank" rel="noopener" class="rounded border border-[#C4C1A8] bg-[#EFECE0] px-3 py-1 text-[#111110] hover:border-[#111110] transition-colors">Developer ↗</a>
+        <a href="./demos/business/index.html" target="_blank" rel="noopener" class="rounded border border-[#C4C1A8] bg-[#EFECE0] px-3 py-1 text-[#111110] hover:border-[#111110] transition-colors">Business ↗</a>
+        <a href="./demos/hobby/index.html" target="_blank" rel="noopener" class="rounded border border-[#C4C1A8] bg-[#EFECE0] px-3 py-1 text-[#111110] hover:border-[#111110] transition-colors">Hobby ↗</a>
+        <a href="./demos/notes/index.html" target="_blank" rel="noopener" class="rounded border border-[#C4C1A8] bg-[#EFECE0] px-3 py-1 text-[#111110] hover:border-[#111110] transition-colors">Notes ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Start / Install -->
+  <section id="install" class="py-16 sm:py-20">
+    <div class="mx-auto max-w-3xl px-6">
+      <div class="text-center">
+        <p class="text-[10px] uppercase tracking-[0.18em] text-[#8F8B77]">Open Source · MIT License</p>
+        <h2 class="mt-1.5 text-2xl font-bold tracking-tight text-[#111110]">Start writing in 60 seconds</h2>
+        <p class="mt-2 text-xs text-[#686556]">
+          Build the native desktop app from source, then run <strong class="font-semibold text-[#111110]">Install 'nimbus' CLI Command</strong> from <code class="rounded bg-[#EFECE0] px-1 text-[#111110]">⌘K</code> to symlink the matching CLI.
+        </p>
+      </div>
+
+      <div class="mt-7 overflow-hidden rounded-xl border border-[#B8B59B] bg-[#171614] text-[#E6E4CD]">
+        <div class="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-[10.5px] text-[#A8A48F]">
+          <span>terminal</span>
+          <button type="button" id="copy-install-btn" class="rounded border border-white/15 px-2.5 py-0.5 text-[10px] text-[#E6E4CD] hover:bg-white/10 cursor-pointer">
+            Copy
+          </button>
+        </div>
+        <pre id="install-code" class="overflow-x-auto p-5 text-[12px] leading-[1.85]"><code>git clone https://github.com/Super-Yojan/nimbus.git
+cd nimbus
+cargo run --release --manifest-path gui/Cargo.toml</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-dashed border-[#C4C1A8] py-8">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 text-[11px] text-[#686556] sm:flex-row">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-[#111110]">nimbus</span>
+        <span>·</span>
+        <span>Open MIT</span>
+        <span>·</span>
+        <span>Always learn, always grow</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <a href="https://github.com/Super-Yojan/nimbus" target="_blank" rel="noopener" class="hover:text-[#111110]">GitHub</a>
+        <a href="./demos/editorial/index.html" target="_blank" rel="noopener" class="hover:text-[#111110]">Live Demo</a>
+      </div>
     </div>
   </footer>
 
   <script>
-    const buttons = document.querySelectorAll('.filter-btn');
-    const cards = document.querySelectorAll('.gallery-card');
+    const PRESETS = {
+      teaching: `If you can't explain it simply, you don't understand it well enough. Nimbus pairs ==margin sidenotes==[[right] [Attach definitions right beside the sentence.]] with inline math $E = mc^2$ and clean tables.
 
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const filter = btn.getAttribute('data-filter');
-        buttons.forEach((b) => {
-          b.className =
-            'filter-btn rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer';
-        });
-        btn.className =
-          'filter-btn rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white cursor-pointer';
+$$
+\\text{Attention}(Q, K, V) = \\text{softmax}\\left(\\frac{Q K^T}{\\sqrt{d_k}}\\right) V
+$$
 
-        cards.forEach((card) => {
-          const cat = card.getAttribute('data-category');
-          card.style.display = filter === 'all' || cat === filter ? '' : 'none';
-        });
+| Layer | Role | Cost |
+| :--- | :---: | ---: |
+| Drafts | Private Repo | Local |
+| Published | GitHub Pages | Free |`,
+      math: `Inline equations like $\\alpha + \\beta = \\gamma$ and $\\sqrt{d_k}$ flow directly inside your explanation, while display blocks center cleanly:
+
+$$
+\\sum_{i=1}^{n} \\frac{1}{i^2} = \\frac{\\pi^2}{6}
+$$`,
+      table: `Type a rough Markdown table and click **Format Tables** to auto-align the pipes just like in the Nimbus editor:
+
+|Model|Latency|Accuracy|
+|---| :---: |---:|
+|Baseline|18ms|94.2%|
+|Fused MLX|6ms|98.7%|
+|Quantized|4ms|97.9%|`
+    };
+
+    const inputEl = document.getElementById('pg-input');
+    const previewEl = document.getElementById('pg-preview');
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderMath(tex, displayMode) {
+      if (window.katex) {
+        try {
+          return window.katex.renderToString(tex, { displayMode, throwOnError: false });
+        } catch (_) {}
+      }
+      return escapeHtml(tex);
+    }
+
+    function renderInline(raw, notes) {
+      let out = '';
+      let i = 0;
+      while (i < raw.length) {
+        if (raw.startsWith('==', i)) {
+          const end = raw.indexOf('==', i + 2);
+          if (end !== -1) {
+            const term = raw.slice(i + 2, end);
+            i = end + 2;
+            const m = raw.slice(i).match(/^\[\[(left|right)\]\s*\[([^\]]+)\]\]/i);
+            if (m) {
+              notes.push(m[2].trim());
+              i += m[0].length;
+            }
+            out += `<span class="pg-highlight">${escapeHtml(term)}</span>`;
+            continue;
+          }
+        }
+        if (raw[i] === '$' && raw[i + 1] !== '$') {
+          const end = raw.indexOf('$', i + 1);
+          if (end !== -1 && end > i + 1) {
+            const tex = raw.slice(i + 1, end);
+            out += renderMath(tex, false);
+            i = end + 1;
+            continue;
+          }
+        }
+        if (raw.startsWith('**', i)) {
+          const end = raw.indexOf('**', i + 2);
+          if (end !== -1) {
+            out += `<strong class="font-semibold">${escapeHtml(raw.slice(i + 2, end))}</strong>`;
+            i = end + 2;
+            continue;
+          }
+        }
+        out += escapeHtml(raw[i]);
+        i += 1;
+      }
+      return out;
+    }
+
+    function splitTableCells(line) {
+      const t = line.trim();
+      if (!t.includes('|')) return [];
+      const inner = t.replace(/^\|/, '').replace(/\|$/, '');
+      return inner.split('|').map(c => c.trim());
+    }
+
+    function isTableSep(line) {
+      const cells = splitTableCells(line);
+      return cells.length > 0 && cells.every(c => /^:?-{2,}:?$/.test(c));
+    }
+
+    function formatTables(text) {
+      const lines = text.split('\n');
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        if (i + 1 < lines.length && lines[i].includes('|') && isTableSep(lines[i + 1])) {
+          const header = splitTableCells(lines[i]);
+          const sep = splitTableCells(lines[i + 1]);
+          if (header.length === sep.length && header.length > 0) {
+            const aligns = sep.map(c => (c.startsWith(':') && c.endsWith(':')) ? 'center' : c.endsWith(':') ? 'right' : 'left');
+            const rows = [];
+            i += 2;
+            while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+              const cells = splitTableCells(lines[i]);
+              while (cells.length < header.length) cells.push('');
+              rows.push(cells.slice(0, header.length));
+              i++;
+            }
+            const widths = header.map((h, c) => Math.max(3, h.length, ...rows.map(r => (r[c] || '').length)));
+            const fmtRow = (cells) => '| ' + cells.map((cell, c) => {
+              const pad = Math.max(0, widths[c] - cell.length);
+              if (aligns[c] === 'right') return ' '.repeat(pad) + cell;
+              if (aligns[c] === 'center') {
+                const l = Math.floor(pad / 2);
+                return ' '.repeat(l) + cell + ' '.repeat(pad - l);
+              }
+              return cell + ' '.repeat(pad);
+            }).join(' | ') + ' |';
+            const sepLine = '| ' + widths.map((w, c) => {
+              if (aligns[c] === 'center') return ':' + '-'.repeat(Math.max(1, w - 2)) + ':';
+              if (aligns[c] === 'right') return '-'.repeat(Math.max(2, w - 1)) + ':';
+              return '-'.repeat(w);
+            }).join(' | ') + ' |';
+            out.push(fmtRow(header), sepLine, ...rows.map(fmtRow));
+            continue;
+          }
+        }
+        out.push(lines[i]);
+        i++;
+      }
+      return out.join('\n');
+    }
+
+    function renderPreview() {
+      const lines = inputEl.value.split('\n');
+      let html = '';
+      let i = 0;
+
+      while (i < lines.length) {
+        const t = lines[i].trim();
+        if (!t) { i++; continue; }
+
+        if (t.startsWith('$$')) {
+          let math = t.slice(2);
+          if (math.trim().endsWith('$$') && math.trim().length >= 2) {
+            math = math.trim().slice(0, -2);
+            i++;
+          } else {
+            const buf = math.trim() ? [math] : [];
+            i++;
+            while (i < lines.length && !lines[i].trim().endsWith('$$')) {
+              buf.push(lines[i]);
+              i++;
+            }
+            if (i < lines.length) {
+              const last = lines[i].trim().slice(0, -2).trim();
+              if (last) buf.push(last);
+              i++;
+            }
+            math = buf.join('\n');
+          }
+          html += `<div class="overflow-x-auto py-2 text-center">${renderMath(math.trim(), true)}</div>`;
+          continue;
+        }
+
+        if (i + 1 < lines.length && t.includes('|') && isTableSep(lines[i + 1])) {
+          const header = splitTableCells(lines[i]);
+          const sep = splitTableCells(lines[i + 1]);
+          if (header.length === sep.length && header.length > 0) {
+            const aligns = sep.map(c => (c.startsWith(':') && c.endsWith(':')) ? 'text-center' : c.endsWith(':') ? 'text-right' : 'text-left');
+            const rows = [];
+            i += 2;
+            while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+              const cells = splitTableCells(lines[i]);
+              while (cells.length < header.length) cells.push('');
+              rows.push(cells.slice(0, header.length));
+              i++;
+            }
+            const ths = header.map((h, idx) => `<th class="border-b border-[#D2CFB8] px-3 py-2 font-semibold ${aligns[idx]}">${renderInline(h, [])}</th>`).join('');
+            const trs = rows.map((r, rIdx) => {
+              const bg = rIdx % 2 === 1 ? 'bg-[#EFECE0]/55' : '';
+              const tds = r.map((c, idx) => `<td class="border-b border-[#E4E1CF] px-3 py-2 ${aligns[idx]}">${renderInline(c, [])}</td>`).join('');
+              return `<tr class="${bg}">${tds}</tr>`;
+            }).join('');
+            html += `<div class="overflow-x-auto rounded-lg border border-[#D2CFB8] bg-[#F5F3E8]"><table class="w-full border-collapse text-[12px]"><thead class="bg-[#ECE9D8]"><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+            continue;
+          }
+        }
+
+        const para = [];
+        while (i < lines.length && lines[i].trim() && !lines[i].trim().startsWith('$$') && !(i + 1 < lines.length && lines[i].includes('|') && isTableSep(lines[i + 1]))) {
+          para.push(lines[i].trim());
+          i++;
+        }
+        const notes = [];
+        const body = renderInline(para.join(' '), notes);
+        if (notes.length > 0) {
+          const notesHtml = notes.map(n => `<div class="flex items-start gap-2 text-[11px] leading-snug text-[#686556]"><span class="sidenote-stem"></span><span>${escapeHtml(n)}</span></div>`).join('');
+          html += `<div class="grid grid-cols-1 gap-3 sm:grid-cols-3"><p class="sm:col-span-2">${body}</p><aside class="space-y-2 pt-0.5">${notesHtml}</aside></div>`;
+        } else {
+          html += `<p>${body}</p>`;
+        }
+      }
+      previewEl.innerHTML = html;
+    }
+
+    function setPreset(name) {
+      inputEl.value = PRESETS[name] || PRESETS.teaching;
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const active = btn.dataset.preset === name;
+        btn.className = active
+          ? 'preset-btn rounded border border-[#111110] bg-[#111110] px-2.5 py-1 text-[10.5px] text-[#E6E4CD] cursor-pointer'
+          : 'preset-btn rounded border border-[#C4C1A8] bg-[#EFECE0] px-2.5 py-1 text-[10.5px] text-[#4C493E] hover:border-[#111110] cursor-pointer';
+      });
+      renderPreview();
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => setPreset(btn.dataset.preset));
+    });
+
+    document.getElementById('format-tables-btn').addEventListener('click', () => {
+      inputEl.value = formatTables(inputEl.value);
+      renderPreview();
+    });
+
+    document.getElementById('copy-install-btn').addEventListener('click', (e) => {
+      const text = document.getElementById('install-code').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        e.target.textContent = 'Copied ✓';
+        setTimeout(() => { e.target.textContent = 'Copy'; }, 1500);
       });
     });
+
+    inputEl.addEventListener('input', renderPreview);
+    window.addEventListener('load', () => setPreset('teaching'));
+    setPreset('teaching');
   </script>
 </body>
 

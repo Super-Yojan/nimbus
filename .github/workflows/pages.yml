@@ -31,6 +31,7 @@ jobs:
         run: |
           mkdir -p site
           cp gallery/index.html site/index.html
+          cp -r gallery/assets site/assets
           touch site/.nojekyll
           ./target/release/nimbus build examples/editorial
           ./target/release/nimbus build examples/developer

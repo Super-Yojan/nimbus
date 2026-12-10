@@ -2,10 +2,13 @@
 name = "nimbus-gui"
 version = "0.1.0"
 edition = "2024"
-description = "Native Rune desktop app for Nimbus (Variant D: Seamless Editorial Notebook)"
+description = "Native Rune desktop app for Nimbus"
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "27dc9cad7d3b3ec0ea54505e199dad75983a7374" }
+latex-rust = "3"
+modalkit = "0.0.32"
+nimbus = { path = ".." }
+rune = { git = "https://github.com/anomalyco/rune", rev = "27dc9cad7d3b3ec0ea54505e199dad75983a7374", features = ["native-file-dialog"] }
 
 [patch.crates-io]
 winit = { git = "https://github.com/anomalyco/rune", rev = "27dc9cad7d3b3ec0ea54505e199dad75983a7374" }

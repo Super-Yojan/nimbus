@@ -119,35 +119,67 @@ fn spec_for_lang(lang: &str) -> Option<LangSpec> {
     }
 }
 
-pub fn highlight_code(lang: &str, code: &str) -> String {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TokenKind {
+    Keyword,
+    Function,
+    Type,
+    String,
+    Number,
+    Comment,
+    Operator,
+}
+
+impl TokenKind {
+    fn css_class(self) -> &'static str {
+        match self {
+            TokenKind::Keyword => "tok-kw",
+            TokenKind::Function => "tok-fn",
+            TokenKind::Type => "tok-type",
+            TokenKind::String => "tok-str",
+            TokenKind::Number => "tok-num",
+            TokenKind::Comment => "tok-com",
+            TokenKind::Operator => "tok-op",
+        }
+    }
+}
+
+pub fn tokenize(lang: &str, code: &str) -> Vec<(usize, usize, TokenKind)> {
     let Some(spec) = spec_for_lang(lang) else {
-        return escape_html(code);
+        return Vec::new();
     };
 
-    let chars: Vec<char> = code.chars().collect();
+    let chars: Vec<(usize, char)> = code.char_indices().collect();
     let len = chars.len();
-    let mut out = String::with_capacity(code.len() * 2);
+    let mut tokens = Vec::new();
     let mut i = 0;
+
+    let byte_end = |idx: usize| -> usize {
+        if idx < len {
+            chars[idx].0
+        } else {
+            code.len()
+        }
+    };
 
     while i < len {
         // Line comment
         if let Some(prefix) = spec.line_comment {
-            if matches_str(&chars, i, prefix) {
-                let start = i;
-                while i < len && chars[i] != '\n' {
+            if matches_str_indexed(&chars, i, prefix) {
+                let start = chars[i].0;
+                while i < len && chars[i].1 != '\n' {
                     i += 1;
                 }
-                let text: String = chars[start..i].iter().collect();
-                push_span(&mut out, "tok-com", &text);
+                tokens.push((start, byte_end(i), TokenKind::Comment));
                 continue;
             }
         }
 
         // Block comment /* ... */
-        if spec.block_comment && matches_str(&chars, i, "/*") {
-            let start = i;
+        if spec.block_comment && matches_str_indexed(&chars, i, "/*") {
+            let start = chars[i].0;
             i += 2;
-            while i + 1 < len && !(chars[i] == '*' && chars[i + 1] == '/') {
+            while i + 1 < len && !(chars[i].1 == '*' && chars[i + 1].1 == '/') {
                 i += 1;
             }
             if i + 1 < len {
@@ -155,105 +187,117 @@ pub fn highlight_code(lang: &str, code: &str) -> String {
             } else {
                 i = len;
             }
-            let text: String = chars[start..i].iter().collect();
-            push_span(&mut out, "tok-com", &text);
+            tokens.push((start, byte_end(i), TokenKind::Comment));
             continue;
         }
 
         // String literals ('...', "...", `...`)
-        if chars[i] == '"' || chars[i] == '\'' || chars[i] == '`' {
-            let quote = chars[i];
-            let start = i;
+        if matches!(chars[i].1, '"' | '\'' | '`') {
+            let quote = chars[i].1;
+            let start = chars[i].0;
             i += 1;
             while i < len {
-                if chars[i] == '\\' && i + 1 < len {
+                if chars[i].1 == '\\' && i + 1 < len {
                     i += 2;
                     continue;
                 }
-                if chars[i] == quote {
+                if chars[i].1 == quote {
                     i += 1;
                     break;
                 }
-                if chars[i] == '\n' && quote != '`' {
+                if chars[i].1 == '\n' && quote != '`' {
                     break;
                 }
                 i += 1;
             }
-            let text: String = chars[start..i].iter().collect();
-            push_span(&mut out, "tok-str", &text);
+            tokens.push((start, byte_end(i), TokenKind::String));
             continue;
         }
 
-        // Numbers (including negative sign? handled as op + num, decimals, hex)
-        if chars[i].is_ascii_digit() {
-            let start = i;
+        // Numbers
+        if chars[i].1.is_ascii_digit() {
+            let start = chars[i].0;
             while i < len
-                && (chars[i].is_ascii_alphanumeric() || chars[i] == '.' || chars[i] == '_')
+                && (chars[i].1.is_ascii_alphanumeric() || chars[i].1 == '.' || chars[i].1 == '_')
             {
                 i += 1;
             }
-            let text: String = chars[start..i].iter().collect();
-            push_span(&mut out, "tok-num", &text);
+            tokens.push((start, byte_end(i), TokenKind::Number));
             continue;
         }
 
         // Identifiers, keywords, types, and function calls
-        if chars[i].is_ascii_alphabetic() || chars[i] == '_' {
-            let start = i;
-            while i < len && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+        if chars[i].1.is_ascii_alphabetic() || chars[i].1 == '_' {
+            let start = chars[i].0;
+            while i < len && (chars[i].1.is_ascii_alphanumeric() || chars[i].1 == '_') {
                 i += 1;
             }
-            let word: String = chars[start..i].iter().collect();
+            let end = byte_end(i);
+            let word = &code[start..end];
 
-            // Peek ahead for function call `foo(`
             let mut look = i;
-            while look < len && chars[look] == ' ' {
+            while look < len && chars[look].1 == ' ' {
                 look += 1;
             }
-            let is_call = look < len && chars[look] == '(';
+            let is_call = look < len && chars[look].1 == '(';
 
-            if spec.keywords.contains(&word.as_str()) {
-                push_span(&mut out, "tok-kw", &word);
-            } else if spec.types.contains(&word.as_str()) {
-                push_span(&mut out, "tok-type", &word);
+            if spec.keywords.contains(&word) {
+                tokens.push((start, end, TokenKind::Keyword));
+            } else if spec.types.contains(&word) {
+                tokens.push((start, end, TokenKind::Type));
             } else if is_call {
-                push_span(&mut out, "tok-fn", &word);
-            } else {
-                out.push_str(&escape_html(&word));
+                tokens.push((start, end, TokenKind::Function));
             }
             continue;
         }
 
         // Operators
         if matches!(
-            chars[i],
+            chars[i].1,
             '=' | '+' | '-' | '*' | '/' | '%' | '<' | '>' | '!' | '&' | '|' | '^' | ':'
         ) {
-            let mut s = String::new();
-            s.push(chars[i]);
-            push_span(&mut out, "tok-op", &s);
+            let start = chars[i].0;
             i += 1;
+            tokens.push((start, byte_end(i), TokenKind::Operator));
             continue;
         }
 
-        match chars[i] {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            c => out.push(c),
-        }
         i += 1;
     }
 
+    tokens
+}
+
+pub fn highlight_code(lang: &str, code: &str) -> String {
+    let tokens = tokenize(lang, code);
+    if tokens.is_empty() {
+        return escape_html(code);
+    }
+
+    let mut out = String::with_capacity(code.len() * 2);
+    let mut cursor = 0;
+    for (start, end, kind) in tokens {
+        if start > cursor {
+            out.push_str(&escape_html(&code[cursor..start]));
+        }
+        push_span(&mut out, kind.css_class(), &code[start..end]);
+        cursor = end;
+    }
+    if cursor < code.len() {
+        out.push_str(&escape_html(&code[cursor..]));
+    }
     out
 }
 
-fn matches_str(chars: &[char], idx: usize, s: &str) -> bool {
-    let target: Vec<char> = s.chars().collect();
-    if idx + target.len() > chars.len() {
-        return false;
+fn matches_str_indexed(chars: &[(usize, char)], idx: usize, s: &str) -> bool {
+    let mut offset = 0;
+    for target in s.chars() {
+        if idx + offset >= chars.len() || chars[idx + offset].1 != target {
+            return false;
+        }
+        offset += 1;
     }
-    chars[idx..idx + target.len()] == target[..]
+    true
 }
 
 fn push_span(out: &mut String, class: &str, text: &str) {

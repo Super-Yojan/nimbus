@@ -1,68 +1,155 @@
+use std::collections::HashSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::config::SiteConfig;
-use crate::markdown::{Post, escape_html, format_date, parse_post, render_blocks};
+use crate::config::{SiteConfig, SiteTarget};
+use crate::markdown::{
+    LinkTargets, Post, escape_html, format_date, parse_post, render_blocks, with_link_targets,
+};
+use crate::wikilinks::{LinkResolver, NoteKey};
 use crate::template::TemplateEngine;
 
+/// What a build wrote for one site.
+#[derive(Debug, Clone)]
+pub struct BuiltSite {
+    pub target: SiteTarget,
+    /// Notes published to it.
+    pub posts: usize,
+}
+
 pub fn clean(cfg: &SiteConfig) -> Result<(), Box<dyn std::error::Error>> {
-    if cfg.out_dir.exists() {
-        fs::remove_dir_all(&cfg.out_dir)?;
+    for target in cfg.targets() {
+        if target.out_dir.exists() {
+            fs::remove_dir_all(&target.out_dir)?;
+        }
     }
     Ok(())
 }
 
-pub fn build(cfg: &SiteConfig) -> Result<(), Box<dyn std::error::Error>> {
+/// Builds every site. The default site is skipped when named sites exist and no note
+/// publishes to it; a named site is always built, even empty.
+pub fn build(cfg: &SiteConfig) -> Result<Vec<BuiltSite>, Box<dyn std::error::Error>> {
     clean(cfg)?;
-    let posts_out = cfg.out_dir.join("posts");
+    let targets = cfg.targets();
+    let out_dirs: Vec<PathBuf> = targets.iter().map(|t| t.out_dir.clone()).collect();
+
+    let mut md_files = Vec::new();
+    if cfg.content_dir.exists() {
+        collect_markdown_files(&cfg.content_dir, &out_dirs, &mut md_files)?;
+    }
+
+    // Every note answers wiki links, published or not, so a link to a private note or to a
+    // note on another site can be recognised and rendered as plain text.
+    let mut notes: Vec<Post> = Vec::new();
+    let mut keys: Vec<NoteKey> = Vec::new();
+    for path in &md_files {
+        let post = parse_post(path)?;
+        keys.push(note_key(&cfg.content_dir, path, &post.title));
+        for site in &post.sites {
+            if !targets.iter().any(|t| &t.name == site) {
+                eprintln!(
+                    "  warning: `{}` publishes to `{site}`, which site.toml doesn't define; skipped there",
+                    path.display()
+                );
+            }
+        }
+        notes.push(post);
+    }
+
+    let mut built = Vec::new();
+    for target in targets {
+        let on_site: Vec<usize> = (0..notes.len())
+            .filter(|&i| notes[i].sites.contains(&target.name))
+            .collect();
+        if target.is_default() && !cfg.sites.is_empty() && on_site.is_empty() {
+            continue;
+        }
+        build_site(cfg, &target, &notes, &keys, &on_site)?;
+        built.push(BuiltSite {
+            posts: on_site.len(),
+            target,
+        });
+    }
+    Ok(built)
+}
+
+fn build_site(
+    cfg: &SiteConfig,
+    target: &SiteTarget,
+    notes: &[Post],
+    keys: &[NoteKey],
+    on_site: &[usize],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let out_dir = &target.out_dir;
+    let posts_out = out_dir.join("posts");
     fs::create_dir_all(&posts_out)?;
 
-    // Copy static asset directories (fonts/, images/, etc.) into out_dir
+    // Copy static asset directories (fonts/, images/, etc.) into the site
     for dir in &cfg.static_dirs {
         if dir.exists() {
             if let Some(name) = dir.file_name() {
-                let dest = cfg.out_dir.join(name);
-                copy_dir_all(dir, &dest)?;
+                copy_dir_all(dir, &out_dir.join(name))?;
             }
         }
     }
+
+    // Always ship the bundled OpenMono web fonts (unless the workspace provides its own)
+    write_bundled_fonts(&out_dir.join("fonts"))?;
 
     // Add .nojekyll and optional CNAME for GitHub Pages
-    fs::write(cfg.out_dir.join(".nojekyll"), "")?;
-    if let Some(cname) = &cfg.cname {
-        fs::write(cfg.out_dir.join("CNAME"), format!("{}\n", cname))?;
+    fs::write(out_dir.join(".nojekyll"), "")?;
+    if let Some(cname) = &target.cname {
+        fs::write(out_dir.join("CNAME"), format!("{}\n", cname))?;
     }
 
-    // Parse all markdown posts in content_dir
-    let mut posts: Vec<Post> = Vec::new();
-    if cfg.content_dir.exists() {
-        for entry in fs::read_dir(&cfg.content_dir)? {
-            let path = entry?.path();
-            if path.extension().and_then(|s| s.to_str()) == Some("md") {
-                posts.push(parse_post(&path)?);
-            }
+    // Page slugs for this site's notes; a link to any other note renders as plain text.
+    let mut slugs: Vec<Option<String>> = vec![None; notes.len()];
+    let mut used_slugs = HashSet::new();
+    for &i in on_site {
+        let base = notes[i].slug.clone();
+        let mut slug = base.clone();
+        let mut n = 2usize;
+        while !used_slugs.insert(slug.clone()) {
+            slug = format!("{base}-{n}");
+            n += 1;
         }
+        slugs[i] = Some(slug);
     }
 
-    // Sort newest first by ISO date, then by title
-    posts.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| a.title.cmp(&b.title)));
+    // Newest first by ISO date, then by title
+    let mut order: Vec<usize> = on_site.to_vec();
+    order.sort_by(|&a, &b| {
+        notes[b]
+            .date
+            .cmp(&notes[a].date)
+            .then_with(|| notes[a].title.cmp(&notes[b].title))
+    });
 
-    let mut templates = TemplateEngine::new(&cfg.templates_dir);
+    let link_targets = LinkTargets {
+        resolver: LinkResolver::new(keys),
+        slugs: slugs.clone(),
+    };
+    let bodies: Vec<String> = with_link_targets(link_targets, || {
+        order.iter().map(|&i| render_blocks(&notes[i].blocks)).collect()
+    });
 
-    // Build individual post pages -> dist/posts/<slug>.html
-    for (idx, post) in posts.iter().enumerate() {
-        let body = render_blocks(&post.blocks);
+    let mut templates = TemplateEngine::new(&target.templates_dir);
+    let author_esc = escape_html(&target.author);
+    let slug_of = |i: usize| slugs[i].clone().unwrap_or_default();
+
+    // Individual post pages -> posts/<slug>.html
+    for (pos, &i) in order.iter().enumerate() {
+        let post = &notes[i];
         let display_date = format_date(&post.date);
-        let page_title = format!("{} — {}", post.title, cfg.title);
+        let page_title = format!("{} — {}", post.title, target.title);
         let title_esc = escape_html(&post.title);
         let date_esc = escape_html(&post.date);
-        let author_esc = escape_html(&cfg.author);
 
-        let next_link = match posts.get(idx + 1) {
-            Some(next) => format!(
+        let next_link = match order.get(pos + 1) {
+            Some(&next) => format!(
                 r#"<a href="./{}.html" class="underline underline-offset-4 hover:text-neutral-950">{} →</a>"#,
-                next.slug,
-                escape_html(&next.title)
+                slug_of(next),
+                escape_html(&notes[next].title)
             ),
             None => String::new(),
         };
@@ -77,64 +164,119 @@ pub fn build(cfg: &SiteConfig) -> Result<(), Box<dyn std::error::Error>> {
                 ("title", &title_esc),
                 ("iso_date", &date_esc),
                 ("display_date", &display_date),
-                ("body", &body),
+                ("body", &bodies[pos]),
                 ("next_link", &next_link),
             ],
         )?;
 
-        let out_path = posts_out.join(format!("{}.html", post.slug));
+        let out_path = posts_out.join(format!("{}.html", slug_of(i)));
         fs::write(&out_path, html)?;
         println!("  post  -> {}", out_path.display());
     }
 
-    // Build index page -> dist/index.html
+    // Index page
     let mut post_items = Vec::new();
-    for post in &posts {
-        let url = format!("./posts/{}.html", post.slug);
-        let title_esc = escape_html(&post.title);
-        let summary_esc = escape_html(&post.summary);
-        let date_esc = escape_html(&post.date);
-        let display_date = format_date(&post.date);
-
+    for &i in &order {
+        let post = &notes[i];
+        let url = format!("./posts/{}.html", slug_of(i));
         let item = templates.render(
             "partials/post_item.html",
             &[
                 ("url", &url),
-                ("title", &title_esc),
-                ("summary", &summary_esc),
-                ("iso_date", &date_esc),
-                ("display_date", &display_date),
+                ("title", &escape_html(&post.title)),
+                ("summary", &escape_html(&post.summary)),
+                ("iso_date", &escape_html(&post.date)),
+                ("display_date", &format_date(&post.date)),
             ],
         )?;
         post_items.push(item);
     }
 
-    let author_esc = escape_html(&cfg.author);
-    let title_esc = escape_html(&cfg.title);
-    let tagline_esc = escape_html(&cfg.tagline);
-    let post_items_html = post_items.join("\n");
     let index_html = templates.render_with_base(
         "index.html",
-        &cfg.title,
+        &target.title,
         "./",
         &[
             ("root_prefix", "./"),
-            ("title", &title_esc),
+            ("title", &escape_html(&target.title)),
             ("author", &author_esc),
-            ("tagline", &tagline_esc),
-            ("post_items", &post_items_html),
+            ("tagline", &escape_html(&target.tagline)),
+            ("post_items", &post_items.join("\n")),
         ],
     )?;
 
-    let index_path = cfg.out_dir.join("index.html");
+    let index_path = out_dir.join("index.html");
     fs::write(&index_path, index_html)?;
     println!(
-        "  index -> {} ({} post{})",
+        "  index -> {} ({} post{}, site `{}`)",
         index_path.display(),
-        posts.len(),
-        if posts.len() == 1 { "" } else { "s" }
+        order.len(),
+        if order.len() == 1 { "" } else { "s" },
+        target.name
     );
+    Ok(())
+}
 
+fn note_key(content_dir: &Path, path: &Path, title: &str) -> NoteKey {
+    let rel = path
+        .strip_prefix(content_dir)
+        .unwrap_or(path)
+        .with_extension("")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_string();
+    NoteKey {
+        rel,
+        stem,
+        title: title.to_string(),
+    }
+}
+
+fn collect_markdown_files(
+    dir: &Path,
+    out_dirs: &[PathBuf],
+    out: &mut Vec<PathBuf>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_str().is_some_and(|s| s.starts_with('.')) {
+            continue;
+        }
+        let path = entry.path();
+        if out_dirs.contains(&path) {
+            continue;
+        }
+        let ty = entry.file_type()?;
+        if ty.is_dir() {
+            collect_markdown_files(&path, out_dirs, out)?;
+        } else if path.extension().and_then(|s| s.to_str()) == Some("md") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+const BUNDLED_FONTS: &[(&str, &[u8])] = &[
+    ("OpenMono-Regular.woff2", include_bytes!("../templates/editorial/fonts/OpenMono-Regular.woff2")),
+    ("OpenMono-Italic.woff2", include_bytes!("../templates/editorial/fonts/OpenMono-Italic.woff2")),
+    ("OpenMono-Medium.woff2", include_bytes!("../templates/editorial/fonts/OpenMono-Medium.woff2")),
+    ("OpenMono-SemiBold.woff2", include_bytes!("../templates/editorial/fonts/OpenMono-SemiBold.woff2")),
+    ("OpenMono-Bold.woff2", include_bytes!("../templates/editorial/fonts/OpenMono-Bold.woff2")),
+];
+
+fn write_bundled_fonts(fonts_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    fs::create_dir_all(fonts_dir)?;
+    for (name, bytes) in BUNDLED_FONTS {
+        let dest = fonts_dir.join(name);
+        if !dest.exists() {
+            fs::write(dest, bytes)?;
+        }
+    }
     Ok(())
 }
 
@@ -151,4 +293,66 @@ fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), Box<dyn std::error::Error>
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn note(dir: &Path, file: &str, title: &str, publish: &str, body: &str) {
+        fs::write(
+            dir.join(file),
+            format!("---\ntitle: {title}\ndate: 2026-12-01\npublish: {publish}\n---\n\n{body}\n"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn builds_each_site_and_drops_cross_site_links() {
+        let dir = std::env::temp_dir().join(format!("nimbus-multisite-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(".nimbus")).unwrap();
+        fs::write(
+            dir.join(".nimbus/site.toml"),
+            "title = \"Blog\"\n\n[sites.work]\ntitle = \"Work\"\ncname = \"work.example.com\"\n",
+        )
+        .unwrap();
+        note(&dir, "a.md", "A", "true", "To [[B]], [[Both]], [[Hidden]].");
+        note(&dir, "b.md", "B", "work", "To [[A]] and [[Both]].");
+        note(&dir, "both.md", "Both", "[true, work]", "x");
+        note(&dir, "hidden.md", "Hidden", "false", "x");
+
+        let cfg = SiteConfig::load(&dir).unwrap();
+        let built = build(&cfg).unwrap();
+        assert_eq!(built.len(), 2);
+        assert_eq!((built[0].target.name.as_str(), built[0].posts), ("default", 2));
+        assert_eq!((built[1].target.name.as_str(), built[1].posts), ("work", 2));
+
+        let a = fs::read_to_string(dir.join(".nimbus/dist/posts/a.html")).unwrap();
+        assert!(a.contains(r#"href="./both.html""#));
+        assert!(a.contains("To B, "));
+        assert!(a.contains(", Hidden."));
+        let b = fs::read_to_string(dir.join(".nimbus/sites/work/posts/b.html")).unwrap();
+        assert!(b.contains("To A and "));
+        assert!(b.contains(r#"href="./both.html""#));
+
+        assert!(!dir.join(".nimbus/dist/posts/b.html").exists());
+        assert!(!dir.join(".nimbus/sites/work/posts/a.html").exists());
+        assert!(!dir.join(".nimbus/dist/CNAME").exists());
+        assert!(dir.join(".nimbus/sites/work/CNAME").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn skips_empty_default_site_when_named_sites_exist() {
+        let dir = std::env::temp_dir().join(format!("nimbus-onlynamed-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(".nimbus")).unwrap();
+        fs::write(dir.join(".nimbus/site.toml"), "[sites.work]\n").unwrap();
+        note(&dir, "b.md", "B", "work", "x");
+        let built = build(&SiteConfig::load(&dir).unwrap()).unwrap();
+        assert_eq!(built.len(), 1);
+        assert_eq!(built[0].target.name, "work");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
