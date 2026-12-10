@@ -2,6 +2,7 @@
 title: Redesigning Checkout for a 38% Faster Flow
 date: 2026-12-04
 summary: How simplifying form steps and removing third-party scripts lifted conversion.
+publish: true
 ---
 
 Most checkout slowdowns come from accumulated scripts rather than backend latency. By moving marketing pages to static HTML and trimming client bundles, we cut time-to-interactive from 3.4 seconds to 420 milliseconds.

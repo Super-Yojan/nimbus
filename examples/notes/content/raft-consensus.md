@@ -2,6 +2,7 @@
 title: Raft Consensus Summary
 date: 2026-12-03
 summary: Leader election, log replication, and safety invariants in one page.
+publish: true
 ---
 
 Raft decomposes consensus into three independent subproblems: leader election, log replication, and safety. Every server is in one of three states: Leader, Follower, or Candidate.

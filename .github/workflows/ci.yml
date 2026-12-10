@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+jobs:
+  test-and-build-demos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run core tests
+        run: cargo test
+
+      - name: Build release CLI
+        run: cargo build --release
+
+      - name: Build and verify demo sites
+        run: |
+          mkdir -p site
+          for demo in editorial developer business hobby notes; do
+            ./target/release/nimbus build "examples/$demo"
+            test -f "site/demos/$demo/index.html"
+            ls "site/demos/$demo/posts/"*.html >/dev/null
+          done
+          test -f site/demos/editorial/fonts/OpenMono-Regular.woff2

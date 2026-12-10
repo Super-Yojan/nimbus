@@ -3,5 +3,5 @@ author = "Maya Lin"
 tagline = "Weekend sourdough experiments, pour-over notes, and quiet hikes in the Pacific Northwest."
 template = "hobby"
 content_dir = "content"
-out_dir = "../../site/demos/hobby"
+out_dir = "../../../site/demos/hobby"
 static_dirs = []

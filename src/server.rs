@@ -27,9 +27,25 @@ const RELOAD_SCRIPT: &str = r#"<script>
 </script>
 </body>"#;
 
-pub fn serve(cfg: SiteConfig, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+/// Serves one site's build with live reload: `site` names it, else the default site (or the
+/// first site built, when the default has no notes).
+pub fn serve(cfg: SiteConfig, port: u16, site: Option<&str>) -> Result<(), Box<dyn std::error::Error>> {
     // Initial build
-    builder::build(&cfg)?;
+    let built = builder::build(&cfg)?;
+    let chosen = match site {
+        Some(name) => built
+            .iter()
+            .find(|b| b.target.name == name)
+            .ok_or_else(|| {
+                if cfg.target(name).is_some() {
+                    format!("Site `{name}` has no published notes to serve")
+                } else {
+                    format!("No site named `{name}` in site.toml")
+                }
+            })?,
+        None => built.first().ok_or("Nothing was built")?,
+    };
+    let serve_dir = chosen.target.out_dir.clone();
 
     let clients: Arc<Mutex<Vec<TcpStream>>> = Arc::new(Mutex::new(Vec::new()));
 
@@ -42,7 +58,7 @@ pub fn serve(cfg: SiteConfig, port: u16) -> Result<(), Box<dyn std::error::Error
 
     let addr = format!("0.0.0.0:{}", port);
     let listener = TcpListener::bind(&addr)?;
-    println!("Serving `{}` at http://{}", cfg.out_dir.display(), addr);
+    println!("Serving `{}` at http://{}", serve_dir.display(), addr);
     println!(
         "Live reload active (WebSocket ws://{}/__reload). Press Ctrl+C to stop.",
         addr
@@ -52,7 +68,7 @@ pub fn serve(cfg: SiteConfig, port: u16) -> Result<(), Box<dyn std::error::Error
         let Ok(stream) = stream else {
             continue;
         };
-        let out_dir = cfg.out_dir.clone();
+        let out_dir = serve_dir.clone();
         let clients_ref = Arc::clone(&clients);
         thread::spawn(move || {
             handle_connection(stream, &out_dir, clients_ref);
@@ -71,7 +87,7 @@ fn watch_loop(cfg: SiteConfig, clients: Arc<Mutex<Vec<TcpStream>>>) {
             prev = next;
             println!("Change detected, rebuilding...");
             match SiteConfig::load(&cfg.site_dir).and_then(|c| builder::build(&c)) {
-                Ok(()) => {
+                Ok(_) => {
                     broadcast_reload(&clients);
                 }
                 Err(err) => {
@@ -87,6 +103,9 @@ fn snapshot_watched(cfg: &SiteConfig) -> BTreeMap<PathBuf, (u64, SystemTime)> {
     record_path(&cfg.config_path(), &mut map);
     record_dir(&cfg.content_dir, &mut map);
     record_dir(&cfg.templates_dir, &mut map);
+    for target in cfg.targets() {
+        record_dir(&target.templates_dir, &mut map);
+    }
     for dir in &cfg.static_dirs {
         record_dir(dir, &mut map);
     }
@@ -106,6 +125,13 @@ fn record_dir(dir: &Path, map: &mut BTreeMap<PathBuf, (u64, SystemTime)>) {
         return;
     };
     for entry in entries.flatten() {
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|s| s.starts_with('.'))
+        {
+            continue;
+        }
         let path = entry.path();
         if path.is_dir() {
             record_dir(&path, map);
@@ -198,7 +224,7 @@ fn handle_connection(mut stream: TcpStream, out_dir: &Path, clients: Arc<Mutex<V
         return;
     }
 
-    let clean_path = raw_path.split('?').next().unwrap_or("/");
+    let clean_path = percent_decode(raw_path.split('?').next().unwrap_or("/"));
     let rel = clean_path.trim_start_matches('/');
     let mut file_path = out_dir.join(rel);
 
@@ -403,6 +429,33 @@ fn base64_encode(bytes: &[u8]) -> String {
     out
 }
 
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -413,5 +466,12 @@ mod tests {
             ws_accept_key("dGhlIHNhbXBsZSBub25jZQ=="),
             "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
         );
+    }
+
+    #[test]
+    fn percent_decodes_paths() {
+        assert_eq!(percent_decode("/images/my%20pic.png"), "/images/my pic.png");
+        assert_eq!(percent_decode("/notes/caf%C3%A9.html"), "/notes/café.html");
+        assert_eq!(percent_decode("/bad%ZZpath%2"), "/bad%ZZpath%2");
     }
 }

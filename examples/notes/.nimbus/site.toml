@@ -3,5 +3,5 @@ author = "samira"
 tagline = "Working notes on distributed systems, compilers, and reading logs."
 template = "notes"
 content_dir = "content"
-out_dir = "../../site/demos/notes"
+out_dir = "../../../site/demos/notes"
 static_dirs = []
