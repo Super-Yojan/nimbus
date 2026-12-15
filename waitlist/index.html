@@ -356,24 +356,40 @@
       flex-direction: column;
       justify-content: space-between;
       height: 100%;
-      padding: 64px 22px 18px 46px;
+      padding: 48px 24px 18px 24px;
+    }
+
+    .feed-header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .feed-header span {
+      font-size: 11px;
+      font-weight: 700;
+      color: #14171c;
+      border-bottom: 1.2px solid #22252b;
+      padding-bottom: 1px;
     }
 
     .feed-list {
       display: flex;
       flex-direction: column;
       gap: 11px;
+      padding-left: 18px;
+      padding-right: 6px;
+      flex: 1;
     }
 
     .feed-item {
       display: flex;
       flex-direction: column;
-      gap: 2.5px;
+      gap: 2px;
     }
 
     .feed-title {
-      font-size: 10.5px;
-      font-weight: 600;
+      font-size: 9.5px;
+      font-weight: 400;
       color: #16191e;
       white-space: nowrap;
       overflow: hidden;
@@ -381,28 +397,32 @@
     }
 
     .feed-author {
-      font-size: 7.5px;
+      font-size: 6.5px;
       font-style: italic;
-      color: #6b7280;
+      color: #7c8490;
       white-space: nowrap;
+      word-spacing: 0.15em;
     }
 
     .feed-excerpt {
-      font-size: 7.5px;
-      line-height: 1.45;
-      color: #525864;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      font-size: 7px;
+      line-height: 1.42;
+      color: #5b626e;
     }
 
     .feed-nav {
-      margin-left: -14px;
-      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 8px 0;
       font-size: 8.5px;
-      font-weight: 500;
-      color: #181b20;
+      font-weight: 400;
+      color: #242830;
+    }
+
+    .feed-nav .is-active {
+      font-weight: 700;
+      color: #111317;
     }
 
     /* Screen 3: Splash */
@@ -626,11 +646,12 @@
       }
 
       .screen-feed {
-        padding: 70px 18px 14px 36px;
+        padding: 42px 18px 14px 18px;
       }
 
       .feed-list {
-        gap: 13px;
+        gap: 9px;
+        padding-left: 14px;
       }
     }
 
@@ -692,11 +713,21 @@
       }
 
       .screen-feed {
-        padding: 46px 12px 12px 24px;
+        padding: 34px 12px 10px 12px;
+      }
+
+      .feed-header {
+        margin-bottom: 8px;
       }
 
       .feed-list {
-        gap: 8px;
+        gap: 6px;
+        padding-left: 10px;
+      }
+
+      .feed-nav {
+        font-size: 7px;
+        padding: 6px 4px 0;
       }
     }
   </style>
@@ -733,8 +764,8 @@
             <div class="phone-screen">
               <div class="dynamic-island" aria-hidden="true"></div>
               <div class="screen-editor">
-                <div class="editor-title">Driving</div>
-                <div class="editor-placeholder">Start Writing...</div>
+                <div class="editor-title">Driving With Diffusion</div>
+                <div class="editor-placeholder">Start Writing ...</div>
               </div>
             </div>
           </div>
@@ -744,44 +775,50 @@
             <div class="phone-screen">
               <div class="dynamic-island" aria-hidden="true"></div>
               <div class="screen-feed">
+                <div class="feed-header"><span>Feed</span></div>
                 <div class="feed-list">
                   <article class="feed-item">
-                    <div class="feed-title">Driving Diffusion Models</div>
-                    <div class="feed-author">Yojan Gautam</div>
-                    <div class="feed-excerpt">Diffusion sampling reverses noise step by step through learned commands.</div>
+                    <div class="feed-title">Driving With Diffusion</div>
+                    <div class="feed-author">Yojan &nbsp;Dec 20, 2026</div>
+                    <div class="feed-excerpt">Diffusion policy can generate action commands directly from camera input.</div>
                   </article>
                   <article class="feed-item">
-                    <div class="feed-title">Attention Without Magic</div>
-                    <div class="feed-author">John Doe</div>
-                    <div class="feed-excerpt">Fused kernels keep intermediate scores in fast on-chip SRAM.</div>
+                    <div class="feed-title">Attention in MLX</div>
+                    <div class="feed-author">John Doe &nbsp;Dec 08, 2026</div>
+                    <div class="feed-excerpt">Fused attention on Apple Silicon.</div>
                   </article>
                   <article class="feed-item">
-                    <div class="feed-title">KV Cache Mechanics</div>
-                    <div class="feed-author">Jack Parker</div>
-                    <div class="feed-excerpt">Trading memory bandwidth for linear-time autoregressive decoding.</div>
+                    <div class="feed-title">KV Cache Notes</div>
+                    <div class="feed-author">Jack Parsley &nbsp;Nov 24, 2026</div>
+                    <div class="feed-excerpt">Trading memory for faster decoding.</div>
                   </article>
                   <article class="feed-item">
-                    <div class="feed-title">Profiling GPU Workloads</div>
-                    <div class="feed-author">John Doe</div>
-                    <div class="feed-excerpt">How to locate memory-bound stalls before touching kernel code.</div>
+                    <div class="feed-title">Profiling MLX</div>
+                    <div class="feed-author">John Doe &nbsp;Nov 10, 2026</div>
+                    <div class="feed-excerpt">How to time work that runs lazily.</div>
                   </article>
                   <article class="feed-item">
-                    <div class="feed-title">Inside FlashAttention</div>
-                    <div class="feed-author">Yojan Gautam</div>
-                    <div class="feed-excerpt">How tiling preserves exact softmax stability across blocks.</div>
+                    <div class="feed-title">Inside Unified Memory</div>
+                    <div class="feed-author">Yojan &nbsp;Oct 22, 2026</div>
+                    <div class="feed-excerpt">How the CPU and GPU share arrays.</div>
                   </article>
                   <article class="feed-item">
-                    <div class="feed-title">Writing CUDA Kernels</div>
-                    <div class="feed-author">Yojan Gautam</div>
-                    <div class="feed-excerpt">From a naive loop to coalesced warp-level thread scheduling.</div>
+                    <div class="feed-title">Writing a Metal Kernel</div>
+                    <div class="feed-author">Yojan &nbsp;Oct 06, 2026</div>
+                    <div class="feed-excerpt">From array operations to GPU threads.</div>
                   </article>
                   <article class="feed-item">
-                    <div class="feed-title">Lazy Evaluation</div>
-                    <div class="feed-author">Yojan Sharma</div>
-                    <div class="feed-excerpt">When a deferred expression avoids work and when it evaluates.</div>
+                    <div class="feed-title">Lazy Arrays in MLX</div>
+                    <div class="feed-author">Yojan &nbsp;Sep 18, 2026</div>
+                    <div class="feed-excerpt">When an array actually gets evaluated.</div>
                   </article>
                 </div>
-                <div class="feed-nav">Home</div>
+                <div class="feed-nav">
+                  <span>Home</span>
+                  <span>Topics</span>
+                  <span class="is-active">Feed</span>
+                  <span>Settings</span>
+                </div>
               </div>
             </div>
           </div>
