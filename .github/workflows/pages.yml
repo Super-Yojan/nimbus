@@ -1,4 +1,4 @@
-name: Deploy Nimbus Gallery to GitHub Pages
+name: Deploy Nimbus Waitlist to GitHub Pages
 
 on:
   push:
@@ -21,27 +21,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Build Nimbus
-        run: cargo build --release
-
-      - name: Build demo sites and gallery
+      - name: Prepare Pages artifact
         run: |
-          mkdir -p site
-          cp gallery/index.html site/index.html
-          touch site/.nojekyll
-          ./target/release/nimbus build examples/editorial
-          ./target/release/nimbus build examples/developer
-          ./target/release/nimbus build examples/business
-          ./target/release/nimbus build examples/hobby
-          ./target/release/nimbus build examples/notes
+          mkdir -p _site
+          cp -r waitlist/* _site/
+          touch _site/.nojekyll
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./site
+          path: ./_site
 
   deploy:
     needs: build

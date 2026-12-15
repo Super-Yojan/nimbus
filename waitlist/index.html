@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nimbus — Stop Memorizing. Start Mastering.</title>
+  <meta name="description" content="Information is cheap. Understanding is expensive. Nimbus is a minimal writing space built around one belief: you must teach to truly understand." />
+  <meta property="og:title" content="Nimbus — Stop Memorizing. Start Mastering." />
+  <meta property="og:description" content="A minimal writing space built around one belief: you must teach to truly understand." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#151d28" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #151d28;
+      --bg-elevated: #1b2533;
+      --text-primary: #ffffff;
+      --text-secondary: #98a2b0;
+      --text-muted: #848f9e;
+      --border: rgba(255, 255, 255, 0.58);
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Phone geometry */
+      --phone-w: 274px;
+      --phone-h: 564px;
+      --phone-offset: 86px;
+      --bezel: 9px;
+      --outer-radius: 46px;
+      --inner-radius: 38px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(32px, 5vw, 72px) clamp(24px, 6vw, 72px);
+      overflow-x: hidden;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Brand Header */
+    .brand {
+      font-size: clamp(36px, 4.2vw, 52px);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      color: var(--text-primary);
+      line-height: 1.1;
+      margin-bottom: clamp(48px, 8vh, 96px);
+      user-select: none;
+    }
+
+    /* Main 2-Column Hero */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(40px, 5vw, 72px);
+    }
+
+    /* Left Column */
+    .copy {
+      max-width: 490px;
+    }
+
+    .headline {
+      font-size: clamp(22px, 2.3vw, 29px);
+      font-weight: 700;
+      line-height: 1.38;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      margin-bottom: 34px;
+    }
+
+    .headline span {
+      display: block;
+    }
+
+    .lead {
+      font-size: clamp(13.5px, 1.15vw, 15px);
+      font-weight: 400;
+      line-height: 1.68;
+      color: var(--text-secondary);
+      margin-bottom: 26px;
+    }
+
+    .points {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 64px;
+    }
+
+    .points li {
+      position: relative;
+      padding-left: 18px;
+      font-size: clamp(13.5px, 1.15vw, 15px);
+      line-height: 1.62;
+      color: var(--text-secondary);
+    }
+
+    .points li::before {
+      content: "•";
+      position: absolute;
+      left: 2px;
+      top: 0;
+      color: var(--text-secondary);
+    }
+
+    .cta-note {
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .cta-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 448px;
+      padding: 15px 28px;
+      font-family: var(--font-mono);
+      font-size: clamp(18px, 1.7vw, 22px);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease, box-shadow 180ms ease;
+    }
+
+    .cta-button:hover {
+      background-color: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+
+    .cta-button:active {
+      transform: translateY(1px);
+    }
+
+    .cta-button:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 3px;
+    }
+
+    /* Right Column: 3 Overlapping iPhones */
+    .phones-wrap {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      width: 100%;
+    }
+
+    .phones-stage {
+      position: relative;
+      width: calc(var(--phone-w) + var(--phone-offset) * 2);
+      height: var(--phone-h);
+      flex-shrink: 0;
+    }
+
+    .phone {
+      position: absolute;
+      top: 0;
+      width: var(--phone-w);
+      height: var(--phone-h);
+      border-radius: var(--outer-radius);
+      padding: var(--bezel);
+      background: linear-gradient(145deg, #2d3138 0%, #101216 32%, #1d2026 68%, #0b0c0f 100%);
+      box-shadow:
+        inset 0 0 0 1.2px rgba(255, 255, 255, 0.24),
+        inset 0 0 0 2.6px #07080a,
+        -12px 18px 34px rgba(0, 0, 0, 0.48),
+        0 6px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Side Hardware Buttons */
+    .phone::before,
+    .phone::after {
+      content: "";
+      position: absolute;
+      width: 2.5px;
+      background: linear-gradient(180deg, #4b505a, #1d2026, #4b505a);
+      border-radius: 2px;
+      pointer-events: none;
+    }
+
+    /* Left side buttons (silent + volume) */
+    .phone-1::before {
+      left: -2.5px;
+      top: 108px;
+      height: 22px;
+      box-shadow: 0 38px 0 0 #2e323a, 0 56px 0 0 #2e323a, 0 88px 0 0 #2e323a, 0 106px 0 0 #2e323a;
+    }
+
+    /* Right side power button on frontmost phone */
+    .phone-3::after {
+      right: -2.5px;
+      top: 162px;
+      height: 62px;
+    }
+
+    .phone-1 {
+      left: 0;
+      z-index: 1;
+    }
+
+    .phone-2 {
+      left: var(--phone-offset);
+      z-index: 2;
+    }
+
+    .phone-3 {
+      left: calc(var(--phone-offset) * 2);
+      z-index: 3;
+    }
+
+    /* Subtle peek interaction when user clicks a background phone */
+    .phones-stage[data-active="1"] .phone-1 {
+      z-index: 5;
+      transform: translateX(-8px) translateY(-4px);
+    }
+    .phones-stage[data-active="2"] .phone-2 {
+      z-index: 5;
+      transform: translateY(-4px);
+    }
+    .phones-stage[data-active="3"] .phone-3 {
+      z-index: 5;
+    }
+
+    .phone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      color: #14161a;
+      border-radius: var(--inner-radius);
+      overflow: hidden;
+      font-family: var(--font-mono);
+    }
+
+    /* Dynamic Island */
+    .dynamic-island {
+      position: absolute;
+      top: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 78px;
+      height: 22px;
+      background: #0a0b0d;
+      border-radius: 999px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 7px;
+    }
+
+    .dynamic-island::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2d4368 0%, #10192b 55%, #070a12 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    /* Screen 1: Editor */
+    .screen-editor {
+      padding: 58px 22px 28px;
+    }
+
+    .editor-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #111317;
+      display: inline-block;
+      border-bottom: 1.2px solid #22252b;
+      padding-bottom: 2px;
+      margin-bottom: 28px;
+      letter-spacing: -0.01em;
+    }
+
+    .editor-placeholder {
+      font-size: 10px;
+      color: #464b54;
+      line-height: 1.65;
+    }
+
+    /* Screen 2: Feed / Library */
+    .screen-feed {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      padding: 64px 22px 18px 46px;
+    }
+
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .feed-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2.5px;
+    }
+
+    .feed-title {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #16191e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feed-author {
+      font-size: 7.5px;
+      font-style: italic;
+      color: #6b7280;
+      white-space: nowrap;
+    }
+
+    .feed-excerpt {
+      font-size: 7.5px;
+      line-height: 1.45;
+      color: #525864;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .feed-nav {
+      margin-left: -14px;
+      padding-top: 10px;
+      font-size: 8.5px;
+      font-weight: 500;
+      color: #181b20;
+    }
+
+    /* Screen 3: Splash */
+    .screen-splash {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 48px 24px 56px;
+      text-align: center;
+    }
+
+    .splash-spacer {
+      height: 24px;
+    }
+
+    .splash-logo {
+      font-size: 20px;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      color: #14171c;
+    }
+
+    .splash-tagline {
+      font-size: 8.5px;
+      line-height: 1.55;
+      color: #2c313a;
+      letter-spacing: 0.01em;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 22, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 200ms ease, visibility 200ms ease;
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      background: #17202c;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 32px 28px 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      transform: translateY(10px) scale(0.98);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-backdrop.is-open .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 20px;
+      line-height: 1;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+
+    .modal-close:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      color: var(--text-primary);
+      background: #111822;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .form-input::placeholder {
+      color: #5b6575;
+    }
+
+    .form-input:focus {
+      border-color: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.07);
+    }
+
+    .form-submit {
+      width: 100%;
+      margin-top: 6px;
+      padding: 13px 20px;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: #151d28;
+      background: #ffffff;
+      border: 1px solid #ffffff;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+
+    .form-submit:hover {
+      opacity: 0.92;
+    }
+
+    .form-submit:active {
+      transform: translateY(1px);
+    }
+
+    .form-submit:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .form-error {
+      font-size: 12px;
+      color: #f87171;
+      margin-top: 10px;
+      min-height: 16px;
+    }
+
+    .modal-success {
+      display: none;
+      padding: 8px 0 4px;
+    }
+
+    .modal-success.is-visible {
+      display: block;
+    }
+
+    .success-badge {
+      display: inline-block;
+      font-size: 11px;
+      color: #a7f3d0;
+      border: 1px solid rgba(167, 243, 208, 0.3);
+      background: rgba(167, 243, 208, 0.08);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    .success-title {
+      font-size: 19px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .success-body {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+      margin-bottom: 22px;
+    }
+
+    /* Responsive Scaling */
+    @media (max-width: 1040px) {
+      :root {
+        --phone-w: 236px;
+        --phone-h: 486px;
+        --phone-offset: 72px;
+        --bezel: 8px;
+        --outer-radius: 40px;
+        --inner-radius: 33px;
+      }
+
+      .screen-feed {
+        padding: 70px 18px 14px 36px;
+      }
+
+      .feed-list {
+        gap: 13px;
+      }
+    }
+
+    @media (max-width: 860px) {
+      body {
+        justify-content: flex-start;
+        padding: 36px 24px 64px;
+      }
+
+      .brand {
+        margin-bottom: 44px;
+      }
+
+      .hero {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 56px;
+      }
+
+      .copy {
+        max-width: 560px;
+      }
+
+      .points {
+        margin-bottom: 40px;
+      }
+
+      .phones-wrap {
+        justify-content: center;
+      }
+    }
+
+    @media (max-width: 480px) {
+      :root {
+        --phone-w: 184px;
+        --phone-h: 378px;
+        --phone-offset: 48px;
+        --bezel: 6.5px;
+        --outer-radius: 32px;
+        --inner-radius: 26px;
+      }
+
+      body {
+        padding: 28px 20px 56px;
+      }
+
+      .headline {
+        font-size: 19px;
+      }
+
+      .lead,
+      .points li {
+        font-size: 13px;
+      }
+
+      .dynamic-island {
+        width: 56px;
+        height: 16px;
+        top: 8px;
+      }
+
+      .screen-feed {
+        padding: 46px 12px 12px 24px;
+      }
+
+      .feed-list {
+        gap: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="brand">Nimbus</header>
+
+    <section class="hero" aria-label="Nimbus waitlist">
+      <div class="copy">
+        <h1 class="headline">
+          <span>Information is cheap.</span>
+          <span>Understanding is expensive.</span>
+        </h1>
+
+        <p class="lead">
+          With AI summarizing everything, it is easy to feel like you get a concept&mdash;even when you don&rsquo;t. Nimbus is a minimal writing space built around one belief: you must teach to truly understand.
+        </p>
+
+        <ul class="points">
+          <li>Write as if explaining to someone new</li>
+          <li>No AI overlays, no themes, no building blocks</li>
+          <li>Personal mastery first, shared in an invite only community</li>
+        </ul>
+
+        <p class="cta-note">We are building an invite only community around this concept.</p>
+        <button class="cta-button" id="open-waitlist" type="button">Request Invite</button>
+      </div>
+
+      <div class="phones-wrap">
+        <div class="phones-stage" id="phones-stage" data-active="3" aria-label="Nimbus iOS app preview">
+          <!-- Phone 1: Editor -->
+          <div class="phone phone-1" data-phone="1" role="button" tabindex="0" aria-label="Preview Nimbus editor screen">
+            <div class="phone-screen">
+              <div class="dynamic-island" aria-hidden="true"></div>
+              <div class="screen-editor">
+                <div class="editor-title">Driving</div>
+                <div class="editor-placeholder">Start Writing...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Phone 2: Feed -->
+          <div class="phone phone-2" data-phone="2" role="button" tabindex="0" aria-label="Preview Nimbus community feed screen">
+            <div class="phone-screen">
+              <div class="dynamic-island" aria-hidden="true"></div>
+              <div class="screen-feed">
+                <div class="feed-list">
+                  <article class="feed-item">
+                    <div class="feed-title">Driving Diffusion Models</div>
+                    <div class="feed-author">Yojan Gautam</div>
+                    <div class="feed-excerpt">Diffusion sampling reverses noise step by step through learned commands.</div>
+                  </article>
+                  <article class="feed-item">
+                    <div class="feed-title">Attention Without Magic</div>
+                    <div class="feed-author">John Doe</div>
+                    <div class="feed-excerpt">Fused kernels keep intermediate scores in fast on-chip SRAM.</div>
+                  </article>
+                  <article class="feed-item">
+                    <div class="feed-title">KV Cache Mechanics</div>
+                    <div class="feed-author">Jack Parker</div>
+                    <div class="feed-excerpt">Trading memory bandwidth for linear-time autoregressive decoding.</div>
+                  </article>
+                  <article class="feed-item">
+                    <div class="feed-title">Profiling GPU Workloads</div>
+                    <div class="feed-author">John Doe</div>
+                    <div class="feed-excerpt">How to locate memory-bound stalls before touching kernel code.</div>
+                  </article>
+                  <article class="feed-item">
+                    <div class="feed-title">Inside FlashAttention</div>
+                    <div class="feed-author">Yojan Gautam</div>
+                    <div class="feed-excerpt">How tiling preserves exact softmax stability across blocks.</div>
+                  </article>
+                  <article class="feed-item">
+                    <div class="feed-title">Writing CUDA Kernels</div>
+                    <div class="feed-author">Yojan Gautam</div>
+                    <div class="feed-excerpt">From a naive loop to coalesced warp-level thread scheduling.</div>
+                  </article>
+                  <article class="feed-item">
+                    <div class="feed-title">Lazy Evaluation</div>
+                    <div class="feed-author">Yojan Sharma</div>
+                    <div class="feed-excerpt">When a deferred expression avoids work and when it evaluates.</div>
+                  </article>
+                </div>
+                <div class="feed-nav">Home</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Phone 3: Splash (Frontmost) -->
+          <div class="phone phone-3" data-phone="3" role="button" tabindex="0" aria-label="Preview Nimbus welcome screen">
+            <div class="phone-screen">
+              <div class="dynamic-island" aria-hidden="true"></div>
+              <div class="screen-splash">
+                <div class="splash-spacer" aria-hidden="true"></div>
+                <div class="splash-logo">Nimbus</div>
+                <div class="splash-tagline">
+                  Stop Memorizing<br />
+                  Start Mastering
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Request Invite Modal -->
+  <div class="modal-backdrop" id="waitlist-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-hidden="true">
+    <div class="modal">
+      <button class="modal-close" id="close-waitlist" type="button" aria-label="Close modal">&times;</button>
+
+      <div id="waitlist-form-view">
+        <h2 class="modal-title" id="modal-title">Request Invite</h2>
+        <p class="modal-desc">
+          We&rsquo;re onboarding a small group of writers and builders first. Leave your email and we&rsquo;ll reach out when your spot opens.
+        </p>
+
+        <form id="waitlist-form" novalidate>
+          <div class="form-field">
+            <label class="form-label" for="waitlist-email">Email</label>
+            <input
+              class="form-input"
+              id="waitlist-email"
+              name="email"
+              type="email"
+              placeholder="you@domain.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="waitlist-topic">What&rsquo;s a concept you&rsquo;d like to teach? (optional)</label>
+            <input
+              class="form-input"
+              id="waitlist-topic"
+              name="topic"
+              type="text"
+              placeholder="e.g. compilers, distributed systems, music theory"
+              maxlength="160"
+            />
+          </div>
+
+          <button class="form-submit" id="waitlist-submit" type="submit">Request Invite</button>
+          <div class="form-error" id="waitlist-error" role="alert"></div>
+        </form>
+      </div>
+
+      <div class="modal-success" id="waitlist-success-view">
+        <span class="success-badge">Invite Requested</span>
+        <h2 class="success-title">You&rsquo;re on the list.</h2>
+        <p class="success-body" id="waitlist-success-copy">
+          Thanks for requesting an invite to Nimbus. We&rsquo;re reviewing invites in small batches and will email you as soon as your space is ready.
+        </p>
+        <button class="form-submit" id="done-waitlist" type="button">Back to Nimbus</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Waitlist backend configuration.
+     * To connect Formspree, Loops, or a custom webhook, paste your endpoint URL below:
+     *   Formspree example: "https://formspree.io/f/your_form_id"
+     *   Loops example:     "https://app.loops.so/api/newsletter-form/your_form_id"
+     * Leave empty ("") for local preview mode (stores submissions in localStorage).
+     */
+    const WAITLIST_ENDPOINT = "";
+
+    const modal = document.getElementById("waitlist-modal");
+    const openBtn = document.getElementById("open-waitlist");
+    const closeBtn = document.getElementById("close-waitlist");
+    const doneBtn = document.getElementById("done-waitlist");
+    const form = document.getElementById("waitlist-form");
+    const emailInput = document.getElementById("waitlist-email");
+    const topicInput = document.getElementById("waitlist-topic");
+    const submitBtn = document.getElementById("waitlist-submit");
+    const errorEl = document.getElementById("waitlist-error");
+    const formView = document.getElementById("waitlist-form-view");
+    const successView = document.getElementById("waitlist-success-view");
+
+    function openModal() {
+      modal.classList.add("is-open");
+      modal.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      setTimeout(() => {
+        if (formView.style.display !== "none") {
+          emailInput.focus();
+        }
+      }, 60);
+    }
+
+    function closeModal() {
+      modal.classList.remove("is-open");
+      modal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+      openBtn.focus();
+    }
+
+    openBtn.addEventListener("click", openModal);
+    closeBtn.addEventListener("click", closeModal);
+    doneBtn.addEventListener("click", closeModal);
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.classList.contains("is-open")) {
+        closeModal();
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorEl.textContent = "";
+
+      const email = emailInput.value.trim();
+      const topic = topicInput.value.trim();
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errorEl.textContent = "Please enter a valid email address.";
+        emailInput.focus();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Sending...";
+
+      try {
+        if (WAITLIST_ENDPOINT) {
+          const res = await fetch(WAITLIST_ENDPOINT, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json"
+            },
+            body: JSON.stringify({ email, topic, source: "nimbus-waitlist" })
+          });
+
+          if (!res.ok) {
+            throw new Error("Request failed");
+          }
+        } else {
+          const existing = JSON.parse(localStorage.getItem("nimbus_waitlist") || "[]");
+          existing.push({ email, topic, createdAt: new Date().toISOString() });
+          localStorage.setItem("nimbus_waitlist", JSON.stringify(existing));
+        }
+
+        formView.style.display = "none";
+        successView.classList.add("is-visible");
+      } catch (err) {
+        errorEl.textContent = "Something went wrong. Please try again in a moment.";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Request Invite";
+      }
+    });
+
+    // Subtle phone stack interaction: click a back phone to bring it forward, click again to reset
+    const stage = document.getElementById("phones-stage");
+    const phones = stage.querySelectorAll(".phone");
+
+    phones.forEach((phone) => {
+      const togglePhone = () => {
+        const id = phone.getAttribute("data-phone");
+        const current = stage.getAttribute("data-active");
+        stage.setAttribute("data-active", current === id ? "3" : id);
+      };
+
+      phone.addEventListener("click", togglePhone);
+      phone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          togglePhone();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
