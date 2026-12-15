@@ -204,12 +204,14 @@
       outline-offset: 3px;
     }
 
-    /* Right Column: 3 Overlapping iPhones */
+    /* Right Column: 3-Phone Swap Stage (Wabi-style depth carousel) */
     .phones-wrap {
       display: flex;
-      justify-content: flex-end;
-      align-items: center;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
       width: 100%;
+      gap: 20px;
     }
 
     .phones-stage {
@@ -217,11 +219,14 @@
       width: calc(var(--phone-w) + var(--phone-offset) * 2);
       height: var(--phone-h);
       flex-shrink: 0;
+      perspective: 1400px;
+      touch-action: pan-y;
     }
 
     .phone {
       position: absolute;
       top: 0;
+      left: 0;
       width: var(--phone-w);
       height: var(--phone-h);
       border-radius: var(--outer-radius);
@@ -232,9 +237,13 @@
         inset 0 0 0 2.6px #07080a,
         -12px 18px 34px rgba(0, 0, 0, 0.48),
         0 6px 16px rgba(0, 0, 0, 0.35);
-      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease;
-      cursor: pointer;
-      user-select: none;
+      transform-origin: center center;
+      will-change: transform, opacity, filter;
+      transition:
+        transform 540ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 420ms ease,
+        filter 420ms ease,
+        box-shadow 540ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     /* Side Hardware Buttons */
@@ -249,46 +258,67 @@
     }
 
     /* Left side buttons (silent + volume) */
-    .phone-1::before {
+    .phone::before {
       left: -2.5px;
       top: 108px;
       height: 22px;
       box-shadow: 0 38px 0 0 #2e323a, 0 56px 0 0 #2e323a, 0 88px 0 0 #2e323a, 0 106px 0 0 #2e323a;
     }
 
-    /* Right side power button on frontmost phone */
-    .phone-3::after {
+    /* Right side power button */
+    .phone::after {
       right: -2.5px;
       top: 162px;
       height: 62px;
     }
 
-    .phone-1 {
-      left: 0;
+    /* Slot positions: 0 (back-left), 1 (middle), 2 (active front-right) */
+    .phone[data-slot="0"] {
+      transform: translate3d(0px, 6px, 0px) scale(0.95) rotateY(4deg);
       z-index: 1;
+      filter: brightness(0.94);
+      cursor: pointer;
     }
 
-    .phone-2 {
-      left: var(--phone-offset);
+    .phone[data-slot="1"] {
+      transform: translate3d(var(--phone-offset), 3px, 0px) scale(0.975) rotateY(2deg);
       z-index: 2;
+      filter: brightness(0.97);
+      cursor: pointer;
     }
 
-    .phone-3 {
-      left: calc(var(--phone-offset) * 2);
-      z-index: 3;
+    .phone[data-slot="2"] {
+      transform: translate3d(calc(var(--phone-offset) * 2), 0px, 0px) scale(1) rotateY(0deg);
+      z-index: 4;
+      filter: brightness(1);
+      box-shadow:
+        inset 0 0 0 1.2px rgba(255, 255, 255, 0.28),
+        inset 0 0 0 2.6px #07080a,
+        -18px 26px 46px rgba(0, 0, 0, 0.58),
+        0 10px 24px rgba(0, 0, 0, 0.42);
+      cursor: default;
     }
 
-    /* Subtle peek interaction when user clicks a background phone */
-    .phones-stage[data-active="1"] .phone-1 {
-      z-index: 5;
-      transform: translateX(-8px) translateY(-4px);
+    /* Hover peek on background phones */
+    .phone[data-slot="0"]:hover {
+      transform: translate3d(-10px, 0px, 0px) scale(0.962) rotateY(2deg);
+      filter: brightness(0.99);
     }
-    .phones-stage[data-active="2"] .phone-2 {
-      z-index: 5;
-      transform: translateY(-4px);
+
+    .phone[data-slot="1"]:hover {
+      transform: translate3d(calc(var(--phone-offset) - 8px), -3px, 0px) scale(0.985) rotateY(1deg);
+      filter: brightness(1);
     }
-    .phones-stage[data-active="3"] .phone-3 {
+
+    /* Brief elevated z-index during swap arc so incoming phone glides cleanly */
+    .phone.is-promoting {
       z-index: 5;
+    }
+
+    /* Disable inner scrolling/tapping on recessed phones so clicking them always swaps */
+    .phone:not([data-slot="2"]) .phone-screen {
+      pointer-events: none;
+      user-select: none;
     }
 
     .phone-screen {
@@ -312,11 +342,12 @@
       height: 22px;
       background: #0a0b0d;
       border-radius: 999px;
-      z-index: 10;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: flex-end;
       padding-right: 7px;
+      pointer-events: none;
     }
 
     .dynamic-island::after {
@@ -328,40 +359,138 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
     }
 
-    /* Screen 1: Editor */
-    .screen-editor {
-      padding: 58px 22px 28px;
+    /* Subtle Switcher Controls under the phone stack */
+    .phone-switcher {
+      width: calc(var(--phone-w) + var(--phone-offset) * 2);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 18px;
+      padding-right: 12px;
     }
 
-    .editor-title {
-      font-size: 13.5px;
-      font-weight: 500;
-      color: #111317;
-      display: inline-block;
+    .switcher-btn {
+      position: relative;
+      background: none;
+      border: none;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 2px;
+      transition: color 180ms ease;
+    }
+
+    .switcher-btn:hover {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .switcher-btn.is-active {
+      color: #ffffff;
+    }
+
+    .switcher-btn.is-active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.75);
+    }
+
+    /* ========================================
+       Screen 1: Interactive Editor
+       ======================================== */
+    .screen-editor {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 54px 20px 18px;
+    }
+
+    .editor-title-input {
+      width: 100%;
+      border: none;
       border-bottom: 1.2px solid #22252b;
-      padding-bottom: 2px;
-      margin-bottom: 28px;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 400;
+      color: #111317;
+      padding: 0 0 3px 0;
+      margin-bottom: 18px;
+      outline: none;
       letter-spacing: -0.01em;
     }
 
-    .editor-placeholder {
-      font-size: 10px;
-      color: #464b54;
-      line-height: 1.65;
+    .editor-title-input::placeholder {
+      color: #9ca3af;
     }
 
-    /* Screen 2: Feed / Library */
+    .editor-textarea {
+      flex: 1;
+      width: 100%;
+      border: none;
+      resize: none;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 1.72;
+      color: #1d2128;
+      outline: none;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.16) transparent;
+    }
+
+    .editor-textarea::placeholder {
+      color: #464b54;
+    }
+
+    .editor-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+      font-size: 7.5px;
+      color: #8b93a0;
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    .editor-clear-btn {
+      background: none;
+      border: none;
+      font-family: var(--font-mono);
+      font-size: 7.5px;
+      color: #6b7280;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .editor-clear-btn:hover {
+      background: rgba(0, 0, 0, 0.06);
+      color: #111317;
+    }
+
+    /* ========================================
+       Screen 2: Interactive Feed & Tabs
+       ======================================== */
     .screen-feed {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       height: 100%;
-      padding: 48px 24px 18px 24px;
+      padding: 46px 0 14px;
     }
 
     .feed-header {
       text-align: center;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
+      padding: 0 22px;
+      flex-shrink: 0;
     }
 
     .feed-header span {
@@ -372,19 +501,54 @@
       padding-bottom: 1px;
     }
 
+    .feed-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 20px 8px 34px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.16) transparent;
+    }
+
+    .feed-scroll::-webkit-scrollbar,
+    .editor-textarea::-webkit-scrollbar {
+      width: 3px;
+    }
+
+    .feed-scroll::-webkit-scrollbar-thumb,
+    .editor-textarea::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.16);
+      border-radius: 999px;
+    }
+
     .feed-list {
       display: flex;
       flex-direction: column;
-      gap: 11px;
-      padding-left: 18px;
-      padding-right: 6px;
-      flex: 1;
+      gap: 9px;
     }
 
     .feed-item {
       display: flex;
       flex-direction: column;
       gap: 2px;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 5px 6px;
+      margin: 0 -6px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: background-color 140ms ease;
+    }
+
+    .feed-item:hover {
+      background: rgba(0, 0, 0, 0.045);
+    }
+
+    .feed-item:active {
+      background: rgba(0, 0, 0, 0.08);
     }
 
     .feed-title {
@@ -410,30 +574,151 @@
       color: #5b626e;
     }
 
+    /* In-phone Article Reader View */
+    .reader-view {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .reader-view.is-visible {
+      display: flex;
+    }
+
+    .reader-back {
+      align-self: flex-start;
+      background: none;
+      border: none;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      color: #525864;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .reader-back:hover {
+      color: #111317;
+    }
+
+    .reader-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #111317;
+      border-bottom: 1px solid #22252b;
+      padding-bottom: 3px;
+      align-self: flex-start;
+    }
+
+    .reader-meta {
+      font-size: 7px;
+      font-style: italic;
+      color: #7c8490;
+    }
+
+    .reader-body {
+      font-size: 8px;
+      line-height: 1.65;
+      color: #262b33;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* Secondary Tab Views inside Feed Phone */
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-panel.is-visible {
+      display: flex;
+    }
+
+    .topic-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      padding: 7px 2px;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      color: #181b20;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .topic-chip:hover {
+      color: #000000;
+      border-bottom-color: #181b20;
+    }
+
+    .topic-count {
+      font-size: 7px;
+      color: #7c8490;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      font-size: 8px;
+      color: #1d2128;
+    }
+
+    .setting-val {
+      font-size: 7.5px;
+      color: #6b7280;
+    }
+
     .feed-nav {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 8px 0;
-      font-size: 8.5px;
-      font-weight: 400;
-      color: #242830;
+      padding: 8px 24px 0;
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+      flex-shrink: 0;
     }
 
-    .feed-nav .is-active {
+    .nav-tab {
+      background: none;
+      border: none;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 400;
+      color: #4b525e;
+      cursor: pointer;
+      padding: 3px 2px;
+      transition: color 140ms ease;
+    }
+
+    .nav-tab:hover {
+      color: #111317;
+    }
+
+    .nav-tab.is-active {
       font-weight: 700;
       color: #111317;
     }
 
-    /* Screen 3: Splash */
+    /* ========================================
+       Screen 3: Splash
+       ======================================== */
     .screen-splash {
       height: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 48px 24px 56px;
+      padding: 48px 24px 52px;
       text-align: center;
+      cursor: pointer;
     }
 
     .splash-spacer {
@@ -645,13 +930,12 @@
         --inner-radius: 33px;
       }
 
-      .screen-feed {
-        padding: 42px 18px 14px 18px;
+      .feed-scroll {
+        padding: 2px 16px 8px 26px;
       }
 
-      .feed-list {
-        gap: 9px;
-        padding-left: 14px;
+      .feed-nav {
+        padding: 7px 18px 0;
       }
     }
 
@@ -679,7 +963,12 @@
       }
 
       .phones-wrap {
+        align-items: center;
+      }
+
+      .phone-switcher {
         justify-content: center;
+        padding-right: 0;
       }
     }
 
@@ -713,21 +1002,19 @@
       }
 
       .screen-feed {
-        padding: 34px 12px 10px 12px;
+        padding: 34px 0 10px;
       }
 
-      .feed-header {
-        margin-bottom: 8px;
-      }
-
-      .feed-list {
-        gap: 6px;
-        padding-left: 10px;
+      .feed-scroll {
+        padding: 2px 12px 6px 18px;
       }
 
       .feed-nav {
+        padding: 6px 12px 0;
+      }
+
+      .nav-tab {
         font-size: 7px;
-        padding: 6px 4px 0;
       }
     }
   </style>
@@ -758,76 +1045,96 @@
       </div>
 
       <div class="phones-wrap">
-        <div class="phones-stage" id="phones-stage" data-active="3" aria-label="Nimbus iOS app preview">
-          <!-- Phone 1: Editor -->
-          <div class="phone phone-1" data-phone="1" role="button" tabindex="0" aria-label="Preview Nimbus editor screen">
+        <div class="phones-stage" id="phones-stage" aria-label="Interactive Nimbus iOS app preview">
+          <!-- Phone 1: Interactive Editor -->
+          <div class="phone" data-id="editor" data-slot="0" aria-label="Nimbus editor screen">
             <div class="phone-screen">
               <div class="dynamic-island" aria-hidden="true"></div>
               <div class="screen-editor">
-                <div class="editor-title">Driving With Diffusion</div>
-                <div class="editor-placeholder">Start Writing ...</div>
+                <input
+                  class="editor-title-input"
+                  id="editor-title"
+                  type="text"
+                  value="Driving With Diffusion"
+                  placeholder="Untitled Note"
+                  aria-label="Note title"
+                />
+                <textarea
+                  class="editor-textarea"
+                  id="editor-body"
+                  placeholder="Start Writing ..."
+                  aria-label="Write your explanation"
+                  spellcheck="true"
+                ></textarea>
+                <div class="editor-footer">
+                  <span id="editor-words">0 words</span>
+                  <button class="editor-clear-btn" id="editor-clear" type="button">Clear</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Phone 2: Feed -->
-          <div class="phone phone-2" data-phone="2" role="button" tabindex="0" aria-label="Preview Nimbus community feed screen">
+          <!-- Phone 2: Interactive Feed -->
+          <div class="phone" data-id="feed" data-slot="1" aria-label="Nimbus community feed screen">
             <div class="phone-screen">
               <div class="dynamic-island" aria-hidden="true"></div>
               <div class="screen-feed">
-                <div class="feed-header"><span>Feed</span></div>
-                <div class="feed-list">
-                  <article class="feed-item">
-                    <div class="feed-title">Driving With Diffusion</div>
-                    <div class="feed-author">Yojan &nbsp;Dec 20, 2026</div>
-                    <div class="feed-excerpt">Diffusion policy can generate action commands directly from camera input.</div>
-                  </article>
-                  <article class="feed-item">
-                    <div class="feed-title">Attention in MLX</div>
-                    <div class="feed-author">John Doe &nbsp;Dec 08, 2026</div>
-                    <div class="feed-excerpt">Fused attention on Apple Silicon.</div>
-                  </article>
-                  <article class="feed-item">
-                    <div class="feed-title">KV Cache Notes</div>
-                    <div class="feed-author">Jack Parsley &nbsp;Nov 24, 2026</div>
-                    <div class="feed-excerpt">Trading memory for faster decoding.</div>
-                  </article>
-                  <article class="feed-item">
-                    <div class="feed-title">Profiling MLX</div>
-                    <div class="feed-author">John Doe &nbsp;Nov 10, 2026</div>
-                    <div class="feed-excerpt">How to time work that runs lazily.</div>
-                  </article>
-                  <article class="feed-item">
-                    <div class="feed-title">Inside Unified Memory</div>
-                    <div class="feed-author">Yojan &nbsp;Oct 22, 2026</div>
-                    <div class="feed-excerpt">How the CPU and GPU share arrays.</div>
-                  </article>
-                  <article class="feed-item">
-                    <div class="feed-title">Writing a Metal Kernel</div>
-                    <div class="feed-author">Yojan &nbsp;Oct 06, 2026</div>
-                    <div class="feed-excerpt">From array operations to GPU threads.</div>
-                  </article>
-                  <article class="feed-item">
-                    <div class="feed-title">Lazy Arrays in MLX</div>
-                    <div class="feed-author">Yojan &nbsp;Sep 18, 2026</div>
-                    <div class="feed-excerpt">When an array actually gets evaluated.</div>
-                  </article>
+                <div class="feed-header"><span id="feed-header-label">Feed</span></div>
+
+                <div class="feed-scroll" id="feed-scroll">
+                  <!-- Feed List View -->
+                  <div class="feed-list" id="feed-list-view"></div>
+
+                  <!-- Article Reader View -->
+                  <div class="reader-view" id="reader-view">
+                    <button class="reader-back" id="reader-back" type="button">&larr; Feed</button>
+                    <div class="reader-title" id="reader-title"></div>
+                    <div class="reader-meta" id="reader-meta"></div>
+                    <div class="reader-body" id="reader-body"></div>
+                  </div>
+
+                  <!-- Home Tab View -->
+                  <div class="tab-panel" id="panel-home">
+                    <button class="feed-item" id="home-open-draft" type="button">
+                      <div class="feed-title" id="home-draft-title">Driving With Diffusion</div>
+                      <div class="feed-author">Draft &nbsp;Tap to continue writing</div>
+                      <div class="feed-excerpt" id="home-draft-preview">Start Writing ...</div>
+                    </button>
+                  </div>
+
+                  <!-- Topics Tab View -->
+                  <div class="tab-panel" id="panel-topics">
+                    <button class="topic-chip" data-topic="MLX" type="button"><span>MLX</span><span class="topic-count">3 notes</span></button>
+                    <button class="topic-chip" data-topic="Metal" type="button"><span>Metal &amp; GPU</span><span class="topic-count">2 notes</span></button>
+                    <button class="topic-chip" data-topic="Diffusion" type="button"><span>Diffusion</span><span class="topic-count">1 note</span></button>
+                    <button class="topic-chip" data-topic="Systems" type="button"><span>Inference Systems</span><span class="topic-count">1 note</span></button>
+                    <button class="topic-chip" data-topic="All" type="button"><span>Show All</span><span class="topic-count">7 notes</span></button>
+                  </div>
+
+                  <!-- Settings Tab View -->
+                  <div class="tab-panel" id="panel-settings">
+                    <div class="setting-row"><span>AI Overlays</span><span class="setting-val">Disabled</span></div>
+                    <div class="setting-row"><span>Themes</span><span class="setting-val">None</span></div>
+                    <div class="setting-row"><span>Typography</span><span class="setting-val">OpenMono</span></div>
+                    <div class="setting-row"><span>Community</span><span class="setting-val">Invite Only</span></div>
+                  </div>
                 </div>
-                <div class="feed-nav">
-                  <span>Home</span>
-                  <span>Topics</span>
-                  <span class="is-active">Feed</span>
-                  <span>Settings</span>
-                </div>
+
+                <nav class="feed-nav" aria-label="App navigation">
+                  <button class="nav-tab" data-tab="home" type="button">Home</button>
+                  <button class="nav-tab" data-tab="topics" type="button">Topics</button>
+                  <button class="nav-tab is-active" data-tab="feed" type="button">Feed</button>
+                  <button class="nav-tab" data-tab="settings" type="button">Settings</button>
+                </nav>
               </div>
             </div>
           </div>
 
-          <!-- Phone 3: Splash (Frontmost) -->
-          <div class="phone phone-3" data-phone="3" role="button" tabindex="0" aria-label="Preview Nimbus welcome screen">
+          <!-- Phone 3: Splash (Frontmost by default) -->
+          <div class="phone" data-id="splash" data-slot="2" aria-label="Nimbus welcome screen">
             <div class="phone-screen">
               <div class="dynamic-island" aria-hidden="true"></div>
-              <div class="screen-splash">
+              <div class="screen-splash" id="splash-screen" title="Tap to explore Nimbus">
                 <div class="splash-spacer" aria-hidden="true"></div>
                 <div class="splash-logo">Nimbus</div>
                 <div class="splash-tagline">
@@ -837,6 +1144,12 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="phone-switcher" role="tablist" aria-label="Switch active phone screen">
+          <button class="switcher-btn" data-target="editor" type="button" role="tab" aria-selected="false">Editor</button>
+          <button class="switcher-btn" data-target="feed" type="button" role="tab" aria-selected="false">Feed</button>
+          <button class="switcher-btn is-active" data-target="splash" type="button" role="tab" aria-selected="true">Nimbus</button>
         </div>
       </div>
     </section>
@@ -905,6 +1218,328 @@
      */
     const WAITLIST_ENDPOINT = "";
 
+    /* ========================================
+       1. Wabi-style 3-Phone Depth Swap Carousel
+       ======================================== */
+    const stage = document.getElementById("phones-stage");
+    const phoneEls = {
+      editor: stage.querySelector('[data-id="editor"]'),
+      feed: stage.querySelector('[data-id="feed"]'),
+      splash: stage.querySelector('[data-id="splash"]')
+    };
+    const switcherBtns = document.querySelectorAll(".switcher-btn");
+
+    // Ordered from back-left (slot 0) -> middle (slot 1) -> active front-right (slot 2)
+    let phoneOrder = ["editor", "feed", "splash"];
+
+    function applyPhoneSlots(promotedId) {
+      phoneOrder.forEach((id, slotIndex) => {
+        const el = phoneEls[id];
+        el.setAttribute("data-slot", String(slotIndex));
+        if (id === promotedId) {
+          el.classList.add("is-promoting");
+          setTimeout(() => el.classList.remove("is-promoting"), 520);
+        }
+      });
+
+      const activeId = phoneOrder[2];
+      switcherBtns.forEach((btn) => {
+        const isActive = btn.getAttribute("data-target") === activeId;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+    }
+
+    function bringPhoneToFront(targetId) {
+      if (phoneOrder[2] === targetId) return;
+      phoneOrder = phoneOrder.filter((id) => id !== targetId);
+      phoneOrder.push(targetId);
+      applyPhoneSlots(targetId);
+    }
+
+    // Click any recessed phone to swap it smoothly to the front
+    Object.entries(phoneEls).forEach(([id, el]) => {
+      el.addEventListener("click", (e) => {
+        if (el.getAttribute("data-slot") !== "2") {
+          e.preventDefault();
+          bringPhoneToFront(id);
+        }
+      });
+    });
+
+    // Switcher tabs under the phone stage
+    switcherBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        bringPhoneToFront(btn.getAttribute("data-target"));
+      });
+    });
+
+    // Tapping the active Splash screen launches into the Feed
+    document.getElementById("splash-screen").addEventListener("click", () => {
+      if (phoneEls.splash.getAttribute("data-slot") === "2") {
+        bringPhoneToFront("feed");
+      }
+    });
+
+    // Horizontal touch swipe to cycle phones on mobile
+    let touchStartX = null;
+    stage.addEventListener("touchstart", (e) => {
+      touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+
+    stage.addEventListener("touchend", (e) => {
+      if (touchStartX === null) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 48) {
+        if (dx < 0) {
+          // Swipe left: promote middle phone
+          bringPhoneToFront(phoneOrder[1]);
+        } else {
+          // Swipe right: promote back-left phone
+          bringPhoneToFront(phoneOrder[0]);
+        }
+      }
+    }, { passive: true });
+
+    /* ========================================
+       2. Interactive Editor Phone
+       ======================================== */
+    const editorTitle = document.getElementById("editor-title");
+    const editorBody = document.getElementById("editor-body");
+    const editorWords = document.getElementById("editor-words");
+    const editorClear = document.getElementById("editor-clear");
+    const homeDraftTitle = document.getElementById("home-draft-title");
+    const homeDraftPreview = document.getElementById("home-draft-preview");
+
+    const DRAFT_KEY = "nimbus_waitlist_draft";
+
+    function loadDraft() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+        if (saved) {
+          if (typeof saved.title === "string") editorTitle.value = saved.title;
+          if (typeof saved.body === "string") editorBody.value = saved.body;
+        }
+      } catch (_) {}
+      syncEditorStats();
+    }
+
+    function syncEditorStats() {
+      const text = editorBody.value.trim();
+      const count = text ? text.split(/\s+/).length : 0;
+      editorWords.textContent = count === 1 ? "1 word" : count + " words";
+      homeDraftTitle.textContent = editorTitle.value.trim() || "Untitled Note";
+      homeDraftPreview.textContent = text ? text.slice(0, 72) : "Start Writing ...";
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          title: editorTitle.value,
+          body: editorBody.value
+        }));
+      } catch (_) {}
+    }
+
+    editorTitle.addEventListener("input", syncEditorStats);
+    editorBody.addEventListener("input", syncEditorStats);
+    editorClear.addEventListener("click", () => {
+      editorBody.value = "";
+      syncEditorStats();
+      editorBody.focus();
+    });
+
+    document.getElementById("home-open-draft").addEventListener("click", () => {
+      bringPhoneToFront("editor");
+      setTimeout(() => editorBody.focus(), 380);
+    });
+
+    loadDraft();
+
+    /* ========================================
+       3. Interactive Feed Phone (Scroll + Tap)
+       ======================================== */
+    const ARTICLES = [
+      {
+        id: "diffusion",
+        title: "Driving With Diffusion",
+        author: "Yojan",
+        date: "Dec 20, 2026",
+        topic: "Diffusion",
+        excerpt: "Diffusion policy can generate action commands directly from camera input.",
+        paragraphs: [
+          "Most driving stacks split perception, prediction, and planning into separate hand-tuned stages. Diffusion policy treats driving as generating a smooth future trajectory directly from camera frames.",
+          "Instead of averaging two valid turns into a crash between them, iterative denoising commits to one coherent path—just like sampling a sharp image from noise."
+        ]
+      },
+      {
+        id: "attention-mlx",
+        title: "Attention in MLX",
+        author: "John Doe",
+        date: "Dec 08, 2026",
+        topic: "MLX",
+        excerpt: "Fused attention on Apple Silicon.",
+        paragraphs: [
+          "Naive attention writes an N-by-N score matrix out to unified memory and immediately reads it back for softmax. On Apple Silicon, bandwidth—not FLOPs—is usually the wall.",
+          "A fused Metal kernel tiles Q, K, and V in fast threadgroup memory and maintains running softmax statistics so the full attention matrix never touches DRAM."
+        ]
+      },
+      {
+        id: "kv-cache",
+        title: "KV Cache Notes",
+        author: "Jack Parsley",
+        date: "Nov 24, 2026",
+        topic: "Systems",
+        excerpt: "Trading memory for faster decoding.",
+        paragraphs: [
+          "Autoregressive decoding predicts one token at a time. Without caching, every new token would recompute keys and values for the entire prompt all over again.",
+          "The KV cache stores past K and V tensors so each decode step only projects the newest token, turning quadratic work into a linear memory read."
+        ]
+      },
+      {
+        id: "profiling-mlx",
+        title: "Profiling MLX",
+        author: "John Doe",
+        date: "Nov 10, 2026",
+        topic: "MLX",
+        excerpt: "How to time work that runs lazily.",
+        paragraphs: [
+          "If you wrap an MLX function in time.perf_counter(), you are often only timing how fast Python built the compute graph—not how long the GPU actually ran.",
+          "Always call mx.eval() before stopping the clock, warm up one iteration for shader compilation, and inspect Metal GPU counters to separate launch overhead from real compute."
+        ]
+      },
+      {
+        id: "unified-memory",
+        title: "Inside Unified Memory",
+        author: "Yojan",
+        date: "Oct 22, 2026",
+        topic: "Metal",
+        excerpt: "How the CPU and GPU share arrays.",
+        paragraphs: [
+          "On discrete GPUs, moving tensors across PCIe dominates small workloads. Unified memory places CPU and GPU on the same physical pool of LPDDR.",
+          "Zero-copy does not mean zero synchronization: you still need clear ownership boundaries so the GPU finishes writing before the CPU reads."
+        ]
+      },
+      {
+        id: "metal-kernel",
+        title: "Writing a Metal Kernel",
+        author: "Yojan",
+        date: "Oct 06, 2026",
+        topic: "Metal",
+        excerpt: "From array operations to GPU threads.",
+        paragraphs: [
+          "Think of a Metal kernel as the body of a loop where every iteration runs simultaneously on its own thread, identified by thread_position_in_grid.",
+          "Once the indexing clicks, performance comes down to two habits: keep adjacent threads reading adjacent addresses, and reuse hot tiles in threadgroup memory."
+        ]
+      },
+      {
+        id: "lazy-arrays",
+        title: "Lazy Arrays in MLX",
+        author: "Yojan",
+        date: "Sep 18, 2026",
+        topic: "MLX",
+        excerpt: "When an array actually gets evaluated.",
+        paragraphs: [
+          "Creating an array expression in MLX records a node in a graph rather than executing immediately. That lets the runtime fuse elementwise chains and skip dead branches.",
+          "Evaluation triggers only when you ask for a value—printing, converting to NumPy, or calling mx.eval()—making explicit evaluation boundaries a core part of clean MLX code."
+        ]
+      }
+    ];
+
+    const feedHeaderLabel = document.getElementById("feed-header-label");
+    const feedScroll = document.getElementById("feed-scroll");
+    const feedListView = document.getElementById("feed-list-view");
+    const readerView = document.getElementById("reader-view");
+    const readerTitle = document.getElementById("reader-title");
+    const readerMeta = document.getElementById("reader-meta");
+    const readerBody = document.getElementById("reader-body");
+    const readerBack = document.getElementById("reader-back");
+    const navTabs = document.querySelectorAll(".nav-tab");
+    const panels = {
+      home: document.getElementById("panel-home"),
+      topics: document.getElementById("panel-topics"),
+      settings: document.getElementById("panel-settings")
+    };
+
+    let activeTopicFilter = "All";
+
+    function renderFeedList() {
+      const items = activeTopicFilter === "All"
+        ? ARTICLES
+        : ARTICLES.filter((a) => a.topic === activeTopicFilter);
+
+      feedListView.innerHTML = "";
+      items.forEach((article) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "feed-item";
+        btn.innerHTML =
+          '<div class="feed-title">' + article.title + "</div>" +
+          '<div class="feed-author">' + article.author + " &nbsp;" + article.date + "</div>" +
+          '<div class="feed-excerpt">' + article.excerpt + "</div>";
+        btn.addEventListener("click", () => openArticle(article));
+        feedListView.appendChild(btn);
+      });
+    }
+
+    function openArticle(article) {
+      feedListView.style.display = "none";
+      Object.values(panels).forEach((p) => p.classList.remove("is-visible"));
+      readerTitle.textContent = article.title;
+      readerMeta.textContent = article.author + "  " + article.date;
+      readerBody.innerHTML = article.paragraphs.map((p) => "<p>" + p + "</p>").join("");
+      readerView.classList.add("is-visible");
+      feedScroll.scrollTop = 0;
+    }
+
+    function switchFeedTab(tab) {
+      readerView.classList.remove("is-visible");
+      Object.values(panels).forEach((p) => p.classList.remove("is-visible"));
+      feedListView.style.display = "none";
+
+      navTabs.forEach((btn) => {
+        btn.classList.toggle("is-active", btn.getAttribute("data-tab") === tab);
+      });
+
+      if (tab === "feed") {
+        feedHeaderLabel.textContent = activeTopicFilter === "All" ? "Feed" : "Feed · " + activeTopicFilter;
+        feedListView.style.display = "flex";
+      } else if (tab === "home") {
+        feedHeaderLabel.textContent = "Home";
+        panels.home.classList.add("is-visible");
+      } else if (tab === "topics") {
+        feedHeaderLabel.textContent = "Topics";
+        panels.topics.classList.add("is-visible");
+      } else if (tab === "settings") {
+        feedHeaderLabel.textContent = "Settings";
+        panels.settings.classList.add("is-visible");
+      }
+
+      feedScroll.scrollTop = 0;
+    }
+
+    readerBack.addEventListener("click", () => switchFeedTab("feed"));
+
+    navTabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tab = btn.getAttribute("data-tab");
+        if (tab === "feed") activeTopicFilter = "All";
+        renderFeedList();
+        switchFeedTab(tab);
+      });
+    });
+
+    document.querySelectorAll(".topic-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        activeTopicFilter = chip.getAttribute("data-topic");
+        renderFeedList();
+        switchFeedTab("feed");
+      });
+    });
+
+    renderFeedList();
+
+    /* ========================================
+       4. Request Invite Modal
+       ======================================== */
     const modal = document.getElementById("waitlist-modal");
     const openBtn = document.getElementById("open-waitlist");
     const closeBtn = document.getElementById("close-waitlist");
@@ -993,26 +1628,6 @@
         submitBtn.disabled = false;
         submitBtn.textContent = "Request Invite";
       }
-    });
-
-    // Subtle phone stack interaction: click a back phone to bring it forward, click again to reset
-    const stage = document.getElementById("phones-stage");
-    const phones = stage.querySelectorAll(".phone");
-
-    phones.forEach((phone) => {
-      const togglePhone = () => {
-        const id = phone.getAttribute("data-phone");
-        const current = stage.getAttribute("data-active");
-        stage.setAttribute("data-active", current === id ? "3" : id);
-      };
-
-      phone.addEventListener("click", togglePhone);
-      phone.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          togglePhone();
-        }
-      });
     });
   </script>
 </body>
