@@ -9,10 +9,39 @@
   <meta property="og:description" content="A minimal writing space built around one belief: you must teach to truly understand." />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#151d28" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <style>
+    @font-face {
+      font-family: 'OpenMono Nerd';
+      src: url('./fonts/OpenMonoNerd-Regular.woff') format('woff');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'OpenMono Nerd';
+      src: url('./fonts/OpenMonoNerd-Italic.woff') format('woff');
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'OpenMono Nerd';
+      src: url('./fonts/OpenMonoNerd-Bold.woff') format('woff');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'OpenMono Nerd';
+      src: url('./fonts/OpenMonoNerd-BoldItalic.woff') format('woff');
+      font-weight: 700;
+      font-style: italic;
+      font-display: swap;
+    }
+
     :root {
       --bg: #151d28;
       --bg-elevated: #1b2533;
@@ -21,7 +50,7 @@
       --text-muted: #848f9e;
       --border: rgba(255, 255, 255, 0.58);
       --border-subtle: rgba(255, 255, 255, 0.14);
-      --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-mono: 'OpenMono Nerd', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
       /* Phone geometry */
       --phone-w: 274px;
